@@ -58,7 +58,7 @@ class Input(Project):
         output = self.run_input("1", "abc", "20:19", "20:15", "vielleicht", "j", "3", "18-20", "j", "q")
         self.assertIn("Bitte so eingeben", output)
         self.assertIn("mindestens 2 Punkte", output)
-        self.assertEqual(self.results(), {"M01": {"sets": [[20, 15]], "teams": ["B1", "B2"]}})
+        self.assertEqual(self.results(), {"M01": {"sets": [[20, 15]], "teams": ["A1", "A2"]}})
         self.assertEqual(self.pushed("results/men/group.json"), self.results())
         self.assertEqual(self.pushed("results/women/group.json")["W01"]["sets"], [[18, 20]])
         self.assertTrue((self.root / "dist" / "monitor.html").exists())
@@ -114,11 +114,11 @@ class FullTournament(Project):
     def test_full_tournament(self):
         rng = random.Random(4)
         lines = []
-        for slot in range(1, 14):
-            best_of, target = (1, 20) if slot <= 8 else (3, 15)
-            for court in "1234":
-                sets = random_sets(rng, best_of, target)
-                lines += [court, *(f"{a}:{b}" for a, b in sets), "j"]
+        matches = [m for key in ("men", "women") for m in load(self.root, key).view]
+        for match in sorted(matches, key=lambda m: (m["slot"], m["court"])):
+            best_of, target = (1, 20) if match["phase"] == "group" else (3, 15)
+            sets = random_sets(rng, best_of, target)
+            lines += [str(match["court"]), *(f"{a}:{b}" for a, b in sets), "j"]
         output = self.run_input(*lines, "q")
         for key in ("men", "women"):
             competition = load(self.root, key)

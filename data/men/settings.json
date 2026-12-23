@@ -7,6 +7,6 @@
     "knockout": { "best_of": 3, "points": 15, "minutes": 40 }
   },
   "breaks": [
-    { "after_slot": 8, "name": "Mittagspause", "minutes": 30 }
+    { "after_slot": 10, "name": "Mittagspause", "minutes": 30 }
   ]
 }

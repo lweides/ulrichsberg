@@ -142,7 +142,7 @@ class Files(unittest.TestCase):
     def test_unresolved_tie_stays_open_until_lots(self):
         results = self.group_results()
         # A1 beats A2 beats A3 beats A1, all 20:15 and all 20:10 against A4.
-        for mid, sets in {"M03": [20, 15], "M07": [15, 20], "M13": [20, 15]}.items():
+        for mid, sets in {"M01": [20, 15], "M06": [15, 20], "M13": [20, 15]}.items():
             results[mid] = {"sets": [sets]}
         self.write("results/men/group.json", results)
         men = load(self.root, "men")
@@ -171,7 +171,7 @@ class Files(unittest.TestCase):
     def test_times_breaks_and_delays(self):
         men = load(self.root, "men")
         self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M16", "M17", "M25")],
-                         ["09:00", "09:25", "11:55", "12:50", "15:30"])
+                         ["09:00", "09:25", "12:45", "13:40", "16:20"])
         self.write("data/men/delays.json", {"court1": 15, "court2": 0})
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
         men = load(self.root, "men")
@@ -180,13 +180,13 @@ class Files(unittest.TestCase):
 
     def test_moving_a_match(self):
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
-        self.schedule("M03", slot=3)
-        self.schedule("M05", slot=2)
+        self.schedule("M07", slot=5)
+        self.schedule("M09", slot=4)
         men = load(self.root, "men")
-        self.assertEqual((men.by_id["M03"]["time"], men.by_id["M05"]["time"]), ("09:50", "09:25"))
-        self.assertEqual(men.court_matches[1][0]["id"], "M05")
+        self.assertEqual((men.by_id["M07"]["time"], men.by_id["M09"]["time"]), ("10:40", "10:15"))
+        self.assertEqual([x["id"] for x in men.court_matches[2][:5]], ["M02", "M04", "M05", "M09", "M07"])
         self.assertTrue(men.by_id["M01"]["played"])
-        # B2 now plays M06 and referees M03 in the same slot.
+        # A1 now plays M06 and referees M09 in the same slot.
         self.assertTrue(any("mehrfach eingeteilt" in w for w in men.warnings))
 
     def test_warnings_for_impossible_schedules(self):
