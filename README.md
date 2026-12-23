@@ -30,12 +30,7 @@ Alle Dateien werden **nur auf dem Turnier-Laptop** geändert, nie auf GitHub.
    - Mac: am einfachsten GitHub CLI von <https://cli.github.com> installieren, vorher einmal `gh auth login` ausführen und die Frage nach der Git-Anmeldung mit Ja beantworten.
 
    Das Skript fragt nie nach einem Passwort. Dieser erste Push muss deshalb einmal von Hand klappen.
-7. **Adresse** der Seite (`https://NAME.github.io/REPOSITORY/`) in `data/site.json` bei `url` eintragen und den passenden QR-Code als `assets/qr.svg` oder `assets/qr.png` speichern. Den QR-Code danach einmal von Hand hochladen:
-   ```
-   git add assets
-   git commit -m "QR-Code"
-   git push
-   ```
+7. **QR-Code** zur Adresse der Seite (`https://NAME.github.io/REPOSITORY/`) ausdrucken und aufhängen. Für dieses Repository liegt er fertig in `assets/qr.svg`; bei einer anderen Adresse einen neuen erzeugen.
 
 ## Vor dem Turnier
 
@@ -43,11 +38,20 @@ Für Herren (`data/men/`) und Damen (`data/women/`) gibt es jeweils eigene Datei
 
 | Datei | Inhalt |
 |---|---|
-| `teams.json` | Teamnamen in Gruppe A und B. Nur Teamnamen, keine Personen. |
+| `teams.json` | Teamnamen in Gruppe A und B. Nur Teamnamen, keine Personen. Optional mit Kurzname, siehe unten. |
 | `settings.json` | Beginn, Felder, Sätze (`best_of`), Punkte und geplante Minuten pro Phase, Pausen |
 | `schedule.json` | Spielplan, eine Zeile pro Spiel |
 | `delays.json` | Verspätung in Minuten pro Feld |
 | `lots.json` | Reihenfolge nach einem Losentscheid |
+
+Passt ein langer Teamname nicht in die Spielliste am Monitor (dort steht dann „…“), statt des Namens einen Kurznamen dazuschreiben. Er wird nur in dieser Liste verwendet, sonst überall der volle Name:
+
+```json
+"A": [
+  {"name": "Sportunion Aigen-Schlägl", "short": "SU Aigen"},
+  "Block Party"
+]
+```
 
 Nach jeder Änderung `python3 build.py` (Windows: `py build.py`) starten. Das Skript meldet Tippfehler mit Datei und Zeile und warnt, wenn ein Team doppelt eingeteilt ist.
 

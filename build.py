@@ -3,7 +3,6 @@
 Used by the GitHub Action and, on the laptop, by input.py after every save.
 """
 
-import base64
 import json
 import sys
 import time
@@ -14,24 +13,15 @@ from tournament import DataError, load_all, read_json, write_text
 ROOT = Path(__file__).resolve().parent
 
 
-def qr_code(root):
-    """The QR code image as a data URL, or an empty string if there is none yet."""
-    for name, mime in (("qr.svg", "image/svg+xml"), ("qr.png", "image/png")):
-        path = root / "assets" / name
-        if path.exists():
-            return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
-    return ""
-
-
 def build(root=ROOT):
     """Write both pages and return the warnings. Raises DataError before writing anything."""
     root = Path(root)
     site = read_json(root / "data" / "site.json", root)
-    if not isinstance(site, dict) or not all(isinstance(site.get(k), str) for k in ("title", "url")):
-        raise DataError('data/site.json: "title" und "url" müssen Texte sein.')
+    if not isinstance(site, dict) or not isinstance(site.get("title"), str):
+        raise DataError('data/site.json: "title" muss ein Text sein.')
     competitions = load_all(root)
     page = {
-        "title": site["title"], "url": site["url"], "updated": int(time.time() * 1000),
+        "title": site["title"], "updated": int(time.time() * 1000),
         "competitions": [c.to_page() for c in competitions],
     }
     # "<" is escaped so that no team name can end the script block.
@@ -41,7 +31,6 @@ def build(root=ROOT):
     for name in ("monitor.html", "index.html"):
         html = (root / "templates" / name).read_text(encoding="utf-8")
         for marker, value in (("/*CSS*/", css), ("/*COMMON*/", common),
-                              ("/*QR*/", qr_code(root) if name == "monitor.html" else ""),
                               ("/*DATA*/", data)):
             html = html.replace(marker, value)
         write_text(root / "dist" / name, html)

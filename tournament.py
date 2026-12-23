@@ -280,18 +280,27 @@ class Competition:
     # Reading and checking
 
     def _read_teams(self, raw):
-        self.groups, self.team_names = {}, {}
+        """A team is a name or {"name": ..., "short": ...}; the short name is for tight spaces."""
+        self.groups, self.team_names, self.team_shorts = {}, {}, {}
         for group in ("A", "B"):
-            names = raw["teams"][group]
-            if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+            teams = raw["teams"][group]
+            if not isinstance(teams, list):
                 self._problem("teams", f"Gruppe {group} muss eine Liste von Teamnamen sein.")
                 return
-            ids = [f"{group}{i}" for i in range(1, len(names) + 1)]
-            self.groups[group] = ids
-            self.team_names.update(zip(ids, (n.strip() for n in names)))
-        names = list(self.team_names.values())
-        for name in sorted({n for n in names if names.count(n) > 1}):
-            self._problem("teams", f'Der Name "{name}" kommt mehrfach vor.')
+            teams = [{"name": t} if isinstance(t, str) else t for t in teams]
+            if not all(isinstance(t, dict) and "name" in t and set(t) <= {"name", "short"}
+                       and all(isinstance(v, str) and v.strip() for v in t.values()) for t in teams):
+                self._problem("teams", f'Gruppe {group}: Jedes Team muss ein Name sein oder '
+                                       f'{{"name": "Langer Name", "short": "Kurzname"}}.')
+                return
+            self.groups[group] = [f"{group}{i}" for i in range(1, len(teams) + 1)]
+            for tid, team in zip(self.groups[group], teams):
+                self.team_names[tid] = team["name"].strip()
+                self.team_shorts[tid] = team.get("short", team["name"]).strip()
+        for kind, names in (("Name", list(self.team_names.values())),
+                            ("Kurzname", list(self.team_shorts.values()))):
+            for name in sorted({n for n in names if names.count(n) > 1}):
+                self._problem("teams", f'Der {kind} "{name}" kommt mehrfach vor.')
 
     def _read_settings(self, raw):
         settings = raw["settings"]
@@ -534,7 +543,8 @@ class Competition:
 
         def side(reference):
             team = self.resolve(reference)
-            return {"id": team, "name": self.label(reference)}
+            name = self.label(reference)
+            return {"id": team, "name": name, "short": self.team_shorts.get(team, name)}
 
         return {
             "id": mid, "phase": match["phase"], "round": match.get("round"),

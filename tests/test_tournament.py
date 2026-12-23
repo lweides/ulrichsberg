@@ -113,7 +113,7 @@ class Files(unittest.TestCase):
     def test_placeholders_wait_for_the_whole_group(self):
         self.write("results/men/group.json", self.group_results(skip=["M13"]))  # A2-A3 missing
         men = load(self.root, "men")
-        self.assertEqual(men.by_id["M17"]["team1"], {"id": None, "name": "2. Gruppe A"})
+        self.assertEqual(men.by_id["M17"]["team1"], {"id": None, "name": "2. Gruppe A", "short": "2. Gruppe A"})
         self.assertEqual(men.by_id["M17"]["team2"]["id"], "B3")  # group B is complete
 
     def test_knockout_is_filled(self):
@@ -195,11 +195,23 @@ class Files(unittest.TestCase):
         self.assertIn("sind beide in Slot 8 auf Feld 1", warnings)
         self.assertIn("M17 ist in Slot 8 geplant, braucht aber vorher", warnings)
 
+    def test_short_names(self):
+        teams = self.read("data/men/teams.json")
+        teams["A"][0] = {"name": "Ein sehr langer Name", "short": "Kurz"}
+        self.write("data/men/teams.json", teams)
+        men = load(self.root, "men")
+        self.assertEqual(men.by_id["M01"]["team1"], {"id": "A1", "name": "Ein sehr langer Name", "short": "Kurz"})
+        self.assertEqual(men.by_id["M01"]["team2"]["short"], teams["A"][1])
+        self.assertIn("Ein sehr langer Name", [r["name"] for r in men.tables["A"]["rows"]])
+
     def test_broken_files_are_explained(self):
         cases = [
             ("data/men/teams.json", '{"A": ["x",]}', "Zeile 1"),
             ("data/men/teams.json", '{"A": ["x", "x"], "B": ["y"]}', "mehrfach"),
             ("data/men/teams.json", '[]', "teams.json"),
+            ("data/men/teams.json", {"A": [{"short": "x"}], "B": ["y"]}, "Gruppe A"),
+            ("data/men/teams.json", {"A": [{"name": "x", "kurz": "z"}], "B": ["y"]}, "Gruppe A"),
+            ("data/men/teams.json", {"A": [{"name": "x", "short": "y"}], "B": ["y"]}, "Kurzname"),
             ("results/men/group.json", {"M01": {"sets": [[20, 19]]}}, "M01"),
             ("results/men/group.json", {"M17": {"sets": [[20, 10]]}}, "knockout.json"),
             ("results/men/group.json", {"M99": {"sets": [[20, 10]]}}, "nicht im Spielplan"),

@@ -83,7 +83,7 @@ data/        teams, schedule, settings, delays (edited by hand)
 results/     raw results only, keyed by match ID (written by the input script)
 build.py     data + results -> dist/
 input.py     guided result entry
-assets/      compiled Tailwind CSS, QR code image
+assets/      compiled Tailwind CSS, QR code image for printing
 .github/workflows/pages.yml
 ```
 
@@ -127,9 +127,12 @@ Both pages are built from the same data and show "last updated". Detailed layout
 ### `monitor.html` (one on-site desktop monitor)
 
 - Overview of the current phase, men and women side by side. Each side follows its own phase.
-- Large: current and next match on all four courts, with referees and approximate time.
-- Smaller: standings or bracket of the current phase.
-- QR code to the GitHub Pages address.
+- Large: current match on all four courts, with referee and approximate time.
+- Below it, every match of the current phase on that court with time, score and referee (current match highlighted). In the final round, knockout and lower matches are in the same list.
+- Only four font sizes; the smallest is for the referees in the match list.
+- Smaller: standings of the groups, the lower group or the final ranking.
+- No page header and no QR code (the code is printed); only a small "last updated" time.
+- Long team names can have an optional short name in `teams.json` (`{"name": ..., "short": ...}`), used only in the match list.
 - Runs from the local file, full screen, 16:9, scales with window size (resolution unknown).
 - No scrolling or clicking; reloads itself about every 15 seconds.
 
