@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyballturnier: Monitor</title>
+<style>/*CSS*/</style>
+<style>
+  /* 1rem is 16px on a 1920x1080 screen; everything scales with the largest 16:9 area. */
+  html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); }
+</style>
+</head>
+<body class="flex h-screen items-center justify-center overflow-hidden bg-slate-200 text-slate-900">
+<main id="app" class="flex h-[67.5rem] w-[120rem] flex-col gap-5 overflow-hidden bg-slate-100 p-6"></main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*COMMON*/
+const page = readPage(document.getElementById("data").textContent);
+const qr = "/*QR*/";
+
+function currentMatch(m) {
+  if (!m) return `<div class="flex h-64 items-center justify-center rounded-xl bg-white text-3xl text-slate-500">Alle Spiele beendet</div>`;
+  const waiting = !(m.team1.id && m.team2.id);
+  return `<div class="flex h-64 flex-col justify-between rounded-xl bg-white p-5">
+    <div class="flex justify-between text-2xl text-slate-600"><span class="truncate">${waiting ? "Wartet" : "Aktuell"} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+    <div class="text-4xl font-bold leading-tight">
+      <div class="truncate pb-1">${teamName(m.team1)}</div>
+      <div class="truncate pb-1">${teamName(m.team2)}</div>
+    </div>
+    <div class="truncate text-2xl text-slate-600">Schiedsgericht: ${teamName(m.referee)}</div>
+  </div>`;
+}
+
+function nextMatch(m) {
+  if (!m) return `<div class="h-40 rounded-xl bg-slate-50 p-4 text-2xl text-slate-500">Kein weiteres Spiel</div>`;
+  return `<div class="flex h-40 flex-col justify-between rounded-xl bg-slate-50 p-4">
+    <div class="flex justify-between text-xl text-slate-600"><span class="truncate">Danach · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+    <div class="text-2xl font-semibold leading-tight">
+      <div class="truncate">${teamName(m.team1)}</div>
+      <div class="truncate">${teamName(m.team2)}</div>
+    </div>
+    <div class="truncate text-xl text-slate-600">Schiedsgericht: ${teamName(m.referee)}</div>
+  </div>`;
+}
+
+function table(title, data) {
+  const rows = data.rows.map((r) => `<tr class="border-t border-slate-200">
+    <td class="w-10 py-1 tabular-nums">${r.place ?? "–"}</td>
+    <td class="max-w-0 truncate py-1 font-semibold">${teamName(r)}${r.tied ? " (Los offen)" : ""}</td>
+    <td class="w-16 py-1 text-right tabular-nums">${r.wins}:${r.losses}</td>
+    <td class="w-16 py-1 text-right tabular-nums">${difference(r)}</td></tr>`).join("");
+  return `<div class="rounded-xl bg-white p-4"><table class="w-full table-auto text-xl">
+    <thead><tr class="text-left text-lg text-slate-600"><th colspan="2" class="pb-1 text-xl font-bold text-slate-900">${title}</th><th class="pb-1 text-right font-normal">S:N</th><th class="pb-1 text-right font-normal">Diff.</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+// Placeholders are abbreviated so that both teams fit on one line.
+const short = (html, team) => team.id ? html : html.replace("Viertelfinale", "VF").replace("Halbfinale", "HF").replace("Verlierer", "Verl.");
+
+function bracket(c) {
+  const rows = ["QF1", "QF2", "SF1", "SF2", "P5", "P3", "F"].map((round) => c.matches.find((m) => m.round === round))
+    .filter(Boolean).map((m) => {
+      const [a, b] = setsWon(m);
+      const side = (team, n) => `<span class="${m.winner === n ? "font-bold" : ""}">${short(teamName(team), team)}</span>`;
+      return `<tr class="border-t border-slate-200"><td class="w-32 truncate py-1 text-slate-600">${escapeHtml(m.title.replace("Spiel um ", ""))}</td>
+        <td class="max-w-0 truncate py-1">${side(m.team1, 1)} – ${side(m.team2, 2)}</td>
+        <td class="w-14 py-1 text-right font-bold tabular-nums">${m.played ? (m.shortened ? "verk." : m.forfeit ? `${a}:${b} W` : `${a}:${b}`) : ""}</td></tr>`;
+    }).join("");
+  return `<div class="rounded-xl bg-white p-4"><div class="pb-1 text-xl font-bold">K.-o.-Runde${c.matches.some((m) => m.round && m.forfeit) ? ' <span class="text-base font-normal text-slate-600">(W = Wertung)</span>' : ""}</div><table class="w-full text-lg"><tbody>${rows}</tbody></table></div>`;
+}
+
+function ranking(c) {
+  const items = c.ranking.map((r) => `<li class="truncate"><span class="inline-block w-10 tabular-nums">${r.place}.</span><span class="font-semibold">${r.id ? escapeHtml(r.name) : "offen"}</span></li>`).join("");
+  return `<div class="col-span-2 rounded-xl bg-white p-5"><div class="pb-2 text-2xl font-bold">Endstand</div><ol class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-1 text-2xl">${items}</ol></div>`;
+}
+
+function side(c) {
+  const byId = Object.fromEntries(c.matches.map((m) => [m.id, m]));
+  const accent = c.key === "men" ? "bg-sky-800" : "bg-emerald-800";
+  const stage = { group: "Gruppenphase", knockout: "Finalrunde", finished: "Beendet" }[c.stage];
+  const courts = c.courts.map(({ court, next }) => `<div class="flex min-w-0 flex-col gap-3">
+    <div class="rounded-xl px-5 py-2 text-3xl font-bold text-white ${accent}">Feld ${court}</div>
+    ${currentMatch(byId[next[0]])}${nextMatch(byId[next[1]])}</div>`).join("");
+  const below = c.stage === "group" ? table("Gruppe A", c.tables.A) + table("Gruppe B", c.tables.B)
+    : c.stage === "knockout" ? bracket(c) + table("Untere Gruppe (Platz 7–9)", c.tables.lower)
+    : ranking(c);
+  return `<section class="flex min-w-0 flex-col gap-4">
+    <h2 class="text-3xl font-bold">${escapeHtml(c.name)} <span class="font-normal text-slate-600">${stage}</span></h2>
+    <div class="grid grid-cols-2 gap-4">${courts}</div>
+    <div class="grid grid-cols-2 items-start gap-4">${below}</div></section>`;
+}
+
+document.getElementById("app").innerHTML = `
+  <header class="flex h-28 shrink-0 items-center justify-between gap-6">
+    <div class="min-w-0"><h1 class="truncate text-5xl font-bold">${escapeHtml(page.title)}</h1>
+      <p class="pt-2 text-xl text-slate-600">Alle Zeiten sind ungefähr. Zuletzt aktualisiert: ${formatClock(page.updated)}</p></div>
+    <div class="flex shrink-0 items-center gap-4 text-right text-xl">
+      ${page.url ? `<div>Spielplan am Handy<br><span class="text-slate-600">${escapeHtml(page.url.replace(/^https?:\/\//, ""))}</span></div>` : ""}
+      ${qr ? `<img src="${qr}" alt="QR-Code zur Webseite" class="h-28 w-28 bg-white">` : ""}
+    </div>
+  </header>
+  <div class="grid grid-cols-2 gap-8">${page.competitions.map(side).join("")}</div>`;
+setTimeout(() => location.reload(), 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyballturnier</title>
+<style>/*CSS*/</style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+<main class="mx-auto max-w-xl p-4 pb-12">
+  <h1 id="title" class="text-2xl font-bold"></h1>
+  <p id="updated" class="pb-3 text-sm text-slate-600"></p>
+  <div id="tabs" class="grid grid-cols-2 gap-2"></div>
+  <label class="block pt-3 text-sm text-slate-600" for="team">Mein Team</label>
+  <select id="team" class="mt-1 block w-full rounded-lg border border-slate-400 bg-white p-3 text-base"></select>
+  <div id="content"></div>
+</main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*COMMON*/
+let page = readPage(document.getElementById("data").textContent);
+
+// The selected tab and team survive a reload; without storage they last until then.
+const store = {
+  get(key) { try { return localStorage.getItem("turnier-" + key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem("turnier-" + key, value); } catch {} },
+};
+const chosen = { tab: store.get("tab"), men: store.get("men") || "", women: store.get("women") || "" };
+
+const section = (title, body) => `<section class="pt-6"><h2 class="pb-2 text-lg font-bold">${title}</h2>${body}</section>`;
+
+function matchCard(m, team) {
+  const side = (t, n) => `<div class="flex justify-between gap-3 ${m.winner === n ? "font-bold" : ""} ${team && t.id === team ? "underline" : ""}">
+    <span class="min-w-0 break-words">${teamName(t)}</span><span class="shrink-0 tabular-nums">${m.sets.map((s) => s[n - 1]).join("  ")}</span></div>`;
+  return `<div class="mb-2 rounded-lg bg-white p-3">
+    <div class="flex justify-between gap-3 pb-1 text-sm text-slate-600"><span>${m.id} · ${escapeHtml(m.title)}</span><span class="shrink-0">${m.played ? "beendet" : `ca. ${m.time}`} · Feld ${m.court}</span></div>
+    <div class="whitespace-pre-wrap">${side(m.team1, 1)}${side(m.team2, 2)}</div>
+    ${matchNote(m) ? `<div class="pt-1 text-sm font-semibold text-amber-800">${matchNote(m)}, Sieger: ${escapeHtml(m["team" + m.winner].name)}</div>` : ""}
+    <div class="pt-1 text-sm text-slate-600 ${team && m.referee.id === team ? "underline" : ""}">Schiedsgericht: ${teamName(m.referee)}</div></div>`;
+}
+
+function table(data) {
+  const rows = data.rows.map((r) => `<tr class="border-t border-slate-200"><td class="w-7 py-2 tabular-nums">${r.place ?? "–"}</td>
+    <td class="break-words py-2 font-semibold">${teamName(r)}${r.tied ? " (Los offen)" : ""}</td>
+    <td class="py-2 pl-2 text-right tabular-nums">${r.wins}:${r.losses}</td><td class="py-2 pl-2 text-right tabular-nums">${r.plus}:${r.minus}</td><td class="py-2 pl-2 text-right tabular-nums">${difference(r)}</td></tr>`).join("");
+  return `<div class="rounded-lg bg-white p-3"><table class="w-full text-sm"><thead><tr class="text-right text-slate-600"><th colspan="2"></th><th class="pb-1 font-normal">S:N</th><th class="pb-1 pl-2 font-normal">Bälle</th><th class="pb-1 pl-2 font-normal">Diff.</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function teamBox(c, team) {
+  const name = c.teams.find((t) => t.id === team).name;
+  const open = c.matches.filter((m) => !m.played);
+  const play = open.find((m) => m.team1.id === team || m.team2.id === team);
+  const referee = open.find((m) => m.referee.id === team);
+  const line = (label, m, text) => `<div class="pt-2"><div class="text-sm text-slate-600">${label}</div>${m
+    ? `<div class="text-lg font-bold">ca. ${m.time}, Feld ${m.court}</div><div>${text(m)}</div>`
+    : `<div>Derzeit nichts eingeteilt</div>`}</div>`;
+  const place = c.ranking.find((r) => r.id === team);
+  return `<div class="mt-4 rounded-lg border-2 border-slate-700 bg-white p-4"><div class="font-bold">${escapeHtml(name)}</div>
+    ${place ? `<div class="pt-2 text-lg font-bold">Endstand: Platz ${place.place}</div>` : ""}
+    ${line("Nächstes Spiel", play, (m) => "gegen " + teamName(m.team1.id === team ? m.team2 : m.team1))}
+    ${line("Nächstes Schiedsgericht", referee, (m) => teamName(m.team1) + " gegen " + teamName(m.team2))}
+    ${open.length ? `<p class="pt-2 text-sm text-slate-600">Weitere Einsätze können sich aus den Ergebnissen ergeben.</p>` : ""}</div>`;
+}
+
+function render() {
+  const c = page.competitions.find((x) => x.key === chosen.tab) || page.competitions[0];
+  if (!c.teams.some((t) => t.id === chosen[c.key])) chosen[c.key] = "";
+  const team = chosen[c.key];
+  document.title = page.title;
+  document.getElementById("title").textContent = page.title;
+  document.getElementById("updated").textContent = `Alle Zeiten sind ungefähr. Zuletzt aktualisiert: ${formatClock(page.updated)}`;
+  document.getElementById("tabs").innerHTML = page.competitions.map((x) =>
+    `<button data-tab="${x.key}" aria-pressed="${x === c}" class="rounded-lg p-3 font-bold ${x === c ? (x.key === "men" ? "bg-sky-800 text-white" : "bg-emerald-800 text-white") : "bg-white text-slate-700"}">${escapeHtml(x.name)}</button>`).join("");
+  document.getElementById("team").innerHTML = `<option value="">Alle Teams</option>` + c.teams.map((t) =>
+    `<option value="${t.id}" ${t.id === team ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("");
+
+  const knockout = ["QF1", "QF2", "SF1", "SF2", "P5", "P3", "F"].map((r) => c.matches.find((m) => m.round === r)).filter(Boolean);
+  const shown = c.matches.filter((m) => !team || [m.team1.id, m.team2.id, m.referee.id].includes(team));
+  let schedule = "", passed = new Set();
+  for (const m of shown) {
+    for (const [i, b] of c.breaks.entries()) {
+      if (b.after_slot < m.slot && !passed.has(i)) {
+        passed.add(i);
+        schedule += `<div class="mb-2 rounded-lg bg-slate-200 p-3 text-sm">ca. ${b.time} · ${escapeHtml(b.name)} (${b.minutes} Min.)</div>`;
+      }
+    }
+    schedule += matchCard(m, team);
+  }
+  const ranking = `<ol class="rounded-lg bg-white p-3">${c.ranking.map((r) => `<li class="flex gap-2 py-1"><span class="w-7 tabular-nums">${r.place}.</span><span class="min-w-0 break-words ${r.id ? "font-semibold" : "text-slate-500"}">${r.id ? escapeHtml(r.name) : "offen"}</span></li>`).join("")}</ol>`;
+
+  document.getElementById("content").innerHTML = (team ? teamBox(c, team) : "")
+    + section("Gruppe A", table(c.tables.A)) + section("Gruppe B", table(c.tables.B))
+    + section("K.-o.-Runde", knockout.map((m) => matchCard(m, team)).join(""))
+    + section("Untere Gruppe (Platz 7–9)", table(c.tables.lower))
+    + section(team ? "Spielplan des Teams" : "Spielplan", schedule)
+    + section("Endstand", ranking);
+}
+
+document.getElementById("tabs").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  chosen.tab = button.dataset.tab;
+  store.set("tab", chosen.tab);
+  render();
+});
+document.getElementById("team").addEventListener("change", (event) => {
+  const c = page.competitions.find((x) => x.key === chosen.tab) || page.competitions[0];
+  chosen[c.key] = event.target.value;
+  store.set(c.key, event.target.value);
+  render();
+});
+
+// Online the page fetches itself, so a lost connection keeps the last state on screen.
+async function refresh() {
+  if (document.activeElement === document.getElementById("team")) return;
+  if (location.protocol === "file:") return location.reload();
+  try {
+    const response = await fetch(location.pathname, { cache: "no-store" });
+    if (!response.ok) return;
+    const html = new DOMParser().parseFromString(await response.text(), "text/html");
+    const next = readPage(html.getElementById("data").textContent);
+    if (next.updated > page.updated) { page = next; render(); }
+  } catch {}
+}
+setInterval(refresh, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+render();
+</script>
+</body>
+</html>

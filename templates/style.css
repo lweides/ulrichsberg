@@ -1,0 +1,4 @@
+@import "tailwindcss" source(none);
+@source "./monitor.html";
+@source "./index.html";
+@source "./common.js";

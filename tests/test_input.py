@@ -1,0 +1,132 @@
+"""Runs the real input.py in a copy of the project, with a local folder as "GitHub"."""
+
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from simulate import copy_project, random_sets  # noqa: E402
+from tournament import load  # noqa: E402
+
+
+class Project(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name) / "copy"
+        self.remote = Path(temporary.name) / "remote.git"
+        copy_project(self.root)
+        self.git("init", "-q", "-b", "main")
+        for name, value in (("user.name", "Test"), ("user.email", "test@example.invalid"),
+                            ("commit.gpgsign", "false"), ("core.hooksPath", os.devnull)):
+            self.git("config", name, value)
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "Start")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
+        self.git("remote", "add", "origin", str(self.remote))
+
+    def git(self, *arguments):
+        return subprocess.run(["git", *arguments], cwd=self.root, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def pushed(self, path):
+        text = subprocess.run(["git", "--git-dir", str(self.remote), "show", f"main:{path}"],
+                              check=True, capture_output=True, text=True, encoding="utf-8").stdout
+        return json.loads(text)
+
+    def run_input(self, *lines):
+        done = subprocess.run([sys.executable, "input.py"], cwd=self.root, timeout=120,
+                              input="\n".join(lines) + "\n", capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual((done.returncode, done.stderr), (0, ""), done.stdout)
+        return done.stdout
+
+    def results(self, phase="group", key="men"):
+        return json.loads((self.root / "results" / key / f"{phase}.json").read_text(encoding="utf-8"))
+
+
+class Input(Project):
+    def test_entry_is_checked_saved_and_pushed(self):
+        output = self.run_input("1", "abc", "20:19", "20:15", "vielleicht", "j", "3", "18-20", "j", "q")
+        self.assertIn("Bitte so eingeben", output)
+        self.assertIn("mindestens 2 Punkte", output)
+        self.assertEqual(self.results(), {"M01": {"sets": [[20, 15]], "teams": ["B1", "B2"]}})
+        self.assertEqual(self.pushed("results/men/group.json"), self.results())
+        self.assertEqual(self.pushed("results/women/group.json")["W01"]["sets"], [[18, 20]])
+        self.assertTrue((self.root / "dist" / "monitor.html").exists())
+        self.assertEqual(self.git("status", "--porcelain", "data", "results"), "")
+
+    def test_cancel_unknown_and_played(self):
+        output = self.run_input("1", "", "1", "20:15", "n", "o", "M17", "o", "X1", "9",
+                                "o", "m02", "20 10", "j", "o", "M02", "q")
+        self.assertIn("steht noch nicht fest", output)
+        self.assertIn("X1 gibt es nicht", output)
+        self.assertIn("Korrekturen bitte in results/men/group.json", output)
+        self.assertEqual(list(self.results()), ["M02"])
+
+    def test_offline_entry_syncs_later(self):
+        self.run_input("q")
+        away = self.remote.with_name("away.git")
+        shutil.move(self.remote, away)
+        output = self.run_input("1", "20:15", "j", "2", "20:8", "j", "q")
+        self.assertIn("noch nicht hochgeladen", output)
+        self.assertEqual(sorted(self.results()), ["M01", "M02"])
+        shutil.move(away, self.remote)
+        self.assertEqual(self.pushed("results/men/group.json"), {})
+        self.assertIn("Veröffentlicht", self.run_input("q"))
+        self.assertEqual(sorted(self.pushed("results/men/group.json")), ["M01", "M02"])
+
+    def test_hand_edits_are_published_but_broken_files_are_not(self):
+        path = self.root / "data" / "men" / "delays.json"
+        path.write_text('{"court1": 15, "court2": 0}')
+        self.run_input("q")
+        self.assertEqual(self.pushed("data/men/delays.json")["court1"], 15)
+        path.write_text('{"court1": 20 "court2": 0}')
+        output = self.run_input("", "q")
+        self.assertIn("data/men/delays.json, Zeile 1", output)
+        self.assertEqual(self.pushed("data/men/delays.json")["court1"], 15)
+
+    def test_only_data_and_results_are_committed(self):
+        (self.root / "private.txt").write_text("x")
+        self.git("add", "private.txt")
+        self.run_input("1", "20:15", "j", "q")
+        self.assertNotIn("private.txt", self.git("ls-tree", "-r", "--name-only", "HEAD"))
+
+    def test_works_without_git_repository(self):
+        # On Windows, read-only files in .git would make rmtree fail, so rename it.
+        (self.root / ".git").rename(self.root / "no-git")
+        output = self.run_input("1", "20:15", "j", "q")
+        self.assertIn("noch kein Git-Repository", output)
+        self.assertEqual(list(self.results()), ["M01"])
+
+
+class FullTournament(Project):
+    """First match to final ranking, entered court by court through the menu."""
+
+    def test_full_tournament(self):
+        rng = random.Random(4)
+        lines = []
+        for slot in range(1, 14):
+            best_of, target = (1, 20) if slot <= 8 else (3, 15)
+            for court in "1234":
+                sets = random_sets(rng, best_of, target)
+                lines += [court, *(f"{a}:{b}" for a, b in sets), "j"]
+        output = self.run_input(*lines, "q")
+        for key in ("men", "women"):
+            competition = load(self.root, key)
+            self.assertEqual(competition.warnings, [], output[-2000:])
+            self.assertEqual(competition.stage, "finished")
+            self.assertEqual(sorted(r["id"] for r in competition.ranking), sorted(competition.team_names))
+        self.assertEqual(len(self.pushed("results/men/knockout.json")), 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

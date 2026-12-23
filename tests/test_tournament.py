@@ -1,0 +1,234 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from simulate import copy_project, play  # noqa: E402
+from tournament import (DataError, check_match, check_set, load, load_all, parse_result,  # noqa: E402
+                        rank_teams, results_path)
+
+GROUP = {"best_of": 1, "points": 20}
+THREE = {"best_of": 3, "points": 15}
+
+
+def m(a, b, *sets):
+    won = sum(x > y for x, y in sets) > len(sets) / 2
+    return {"team1": a, "team2": b, "sets": [list(s) for s in sets], "winner": 1 if won else 2}
+
+
+class Scores(unittest.TestCase):
+    def test_sets(self):
+        for a, b in ((20, 0), (20, 18), (18, 20), (21, 19), (31, 33)):
+            self.assertIsNone(check_set(a, b, 20), (a, b))
+        for a, b in ((19, 17), (20, 19), (21, 20), (22, 19), (25, 10), (20, 20), (-1, 20), (20.0, 3)):
+            self.assertIsNotNone(check_set(a, b, 20), (a, b))
+
+    def test_matches(self):
+        self.assertIsNone(check_match([[15, 9], [15, 13]], 3, 15))
+        self.assertIsNone(check_match([[15, 9], [13, 15], [16, 18]], 3, 15))
+        self.assertIsNotNone(check_match([[15, 9]], 3, 15))
+        self.assertIsNotNone(check_match([[15, 9], [15, 9], [15, 9]], 3, 15))
+        self.assertIsNotNone(check_match([], 1, 20))
+
+    def test_forfeit(self):
+        self.assertEqual(parse_result({"forfeit": True, "winner": 2}, GROUP)["sets"], [[0, 20]])
+        self.assertEqual(parse_result({"forfeit": True, "winner": 1}, THREE)["sets"], [[15, 0], [15, 0]])
+        with self.assertRaises(ValueError):
+            parse_result({"forfeit": True}, GROUP)
+
+    def test_shortened(self):
+        result = parse_result({"sets": [[12, 9]], "shortened": True, "winner": 1}, GROUP)
+        self.assertEqual((result["winner"], result["shortened"]), (1, True))
+        for raw in ({"sets": [[12, 9]]}, {"sets": [[12, 9]], "shortened": True},
+                    {"sets": [[20, 9]], "winner": 2}, {"sets": [[20, 9]], "typo": 1}, {"sets": "20:9"}):
+            with self.assertRaises(ValueError):
+                parse_result(raw, GROUP)
+
+
+class Ranking(unittest.TestCase):
+    def test_wins_before_difference(self):
+        matches = [m("a", "b", (20, 18)), m("a", "c", (20, 18)), m("b", "c", (20, 0))]
+        self.assertEqual(rank_teams("abc", matches), [["a"], ["b"], ["c"]])
+
+    def test_difference(self):
+        matches = [m("a", "b", (20, 10)), m("b", "c", (20, 15)), m("c", "a", (20, 18))]
+        self.assertEqual(rank_teams("abc", matches), [["a"], ["c"], ["b"]])
+
+    def test_direct_duel_of_two(self):
+        # a and b: 1 win, difference 0 each; b beat a.
+        matches = [m("b", "a", (20, 15)), m("a", "c", (20, 15)), m("c", "b", (20, 15)),
+                   m("c", "d", (20, 15))]
+        self.assertEqual(rank_teams("abcd", matches), [["c"], ["b"], ["a"], ["d"]])
+
+    def test_three_way_circle_needs_lots(self):
+        matches = [m("a", "b", (20, 15)), m("b", "c", (20, 15)), m("c", "a", (20, 15))]
+        self.assertEqual(rank_teams("abc", matches), [["a", "b", "c"]])
+        self.assertEqual(rank_teams("abc", matches, ["c", "a", "b"]), [["c"], ["a"], ["b"]])
+        self.assertEqual(rank_teams("abc", matches, ["c", "a"]), [["a", "b", "c"]])
+
+    def test_three_way_uses_only_matches_among_them(self):
+        matches = [m("a", "b", (20, 15)), m("a", "c", (20, 15)), m("b", "c", (20, 15)),
+                   m("d", "a", (20, 10)), m("b", "d", (20, 15)), m("e", "b", (20, 15)),
+                   m("c", "d", (20, 15)), m("c", "e", (20, 15)), m("d", "e", (20, 15))]
+        # a, b, c: 2 wins and difference 0. d has 2 wins and +5.
+        self.assertEqual(rank_teams("abcde", matches), [["d"], ["a"], ["b"], ["c"], ["e"]])
+
+
+class Files(unittest.TestCase):
+    """Tests on a copy of the real data, with empty results."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name) / "copy"
+        copy_project(self.root)
+
+    def read(self, path):
+        return json.loads((self.root / path).read_text(encoding="utf-8"))
+
+    def write(self, path, value):
+        text = value if isinstance(value, str) else json.dumps(value)
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def schedule(self, mid, **changes):
+        rows = self.read("data/men/schedule.json")
+        next(r for r in rows if r["id"] == mid).update(changes)
+        self.write("data/men/schedule.json", rows)
+
+    def group_results(self, skip=()):
+        """Lower number always wins, with a clear margin."""
+        return {r["id"]: {"sets": [[20, 10]]} for r in self.read("data/men/schedule.json")
+                if r["phase"] == "group" and r["id"] not in skip}
+
+    def test_empty_tournament_has_no_warnings(self):
+        for competition in load_all(self.root):
+            self.assertEqual(competition.warnings, [])
+            self.assertEqual(competition.stage, "group")
+
+    def test_placeholders_wait_for_the_whole_group(self):
+        self.write("results/men/group.json", self.group_results(skip=["M13"]))  # A2-A3 missing
+        men = load(self.root, "men")
+        self.assertEqual(men.by_id["M17"]["team1"], {"id": None, "name": "2. Gruppe A"})
+        self.assertEqual(men.by_id["M17"]["team2"]["id"], "B3")  # group B is complete
+
+    def test_knockout_is_filled(self):
+        self.write("results/men/group.json", self.group_results())
+        two = [[15, 5], [15, 5]]
+        men = load(self.root, "men")
+        pairs = lambda c, mid: (c.by_id[mid]["team1"]["id"], c.by_id[mid]["team2"]["id"])
+        self.assertEqual(pairs(men, "M17"), ("A2", "B3"))
+        self.assertEqual(pairs(men, "M18"), ("B2", "A3"))
+        self.assertEqual([pairs(men, x) for x in ("M22", "M24", "M26")],
+                         [("A4", "B4"), ("A4", "B5"), ("B4", "B5")])
+        self.assertEqual(men.by_id["M19"]["team2"]["name"], "Sieger Viertelfinale 2")
+        self.write("results/men/knockout.json", {"M17": {"sets": two}, "M18": {"sets": two}})
+        men = load(self.root, "men")
+        self.assertEqual(pairs(men, "M19"), ("A1", "B2"))
+        self.assertEqual(pairs(men, "M20"), ("B1", "A2"))
+        self.assertEqual(pairs(men, "M21"), ("B3", "A3"))
+        self.write("results/men/knockout.json",
+                   {x: {"sets": two} for x in ("M17", "M18", "M19", "M20", "M21", "M23", "M25")})
+        self.write("results/men/lower.json", {x: {"sets": two} for x in ("M22", "M24", "M26")})
+        men = load(self.root, "men")
+        self.assertEqual([r["id"] for r in men.ranking],
+                         ["A1", "B1", "B2", "A2", "B3", "A3", "A4", "B4", "B5"])
+        self.assertEqual((men.stage, men.warnings), ("finished", []))
+
+    def test_unresolved_tie_stays_open_until_lots(self):
+        results = self.group_results()
+        # A1 beats A2 beats A3 beats A1, all 20:15 and all 20:10 against A4.
+        for mid, sets in {"M03": [20, 15], "M07": [15, 20], "M13": [20, 15]}.items():
+            results[mid] = {"sets": [sets]}
+        self.write("results/men/group.json", results)
+        men = load(self.root, "men")
+        self.assertIsNone(men.by_id["M19"]["team1"]["id"])
+        self.assertEqual(men.by_id["M22"]["team1"]["id"], "A4")  # place 4 is clear
+        self.assertIn("Gleichstand", men.warnings[0])
+        names = self.read("data/men/teams.json")["A"]
+        self.write("data/men/lots.json", {"A": [names[2], names[0], names[1]], "B": [], "lower": []})
+        men = load(self.root, "men")
+        self.assertEqual(men.by_id["M19"]["team1"]["id"], "A3")
+        self.assertEqual(men.warnings, [])
+
+    def test_correction_warns_about_played_match(self):
+        results = self.group_results()
+        self.write("results/men/group.json", results)
+        self.write("results/men/knockout.json",
+                   {"M17": {"sets": [[15, 5], [15, 5]], "teams": ["A2", "B3"]}})
+        self.assertEqual(load(self.root, "men").warnings, [])
+        results["M13"] = {"sets": [[10, 20]]}  # A3 beats A2 and becomes second
+        self.write("results/men/group.json", results)
+        self.assertTrue(any("ACHTUNG: M17" in w for w in load(self.root, "men").warnings))
+        del results["M13"]
+        self.write("results/men/group.json", results)
+        self.assertTrue(any("ACHTUNG: M17" in w for w in load(self.root, "men").warnings))
+
+    def test_times_breaks_and_delays(self):
+        men = load(self.root, "men")
+        self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M16", "M17", "M25")],
+                         ["09:00", "09:25", "11:55", "12:50", "15:30"])
+        self.write("data/men/delays.json", {"court1": 15, "court2": 0})
+        self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
+        men = load(self.root, "men")
+        self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M04")], ["09:00", "09:40", "09:25"])
+        self.assertEqual(load(self.root, "women").by_id["W03"]["time"], "09:25")
+
+    def test_moving_a_match(self):
+        self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
+        self.schedule("M03", slot=3)
+        self.schedule("M05", slot=2)
+        men = load(self.root, "men")
+        self.assertEqual((men.by_id["M03"]["time"], men.by_id["M05"]["time"]), ("09:50", "09:25"))
+        self.assertEqual(men.court_matches[1][0]["id"], "M05")
+        self.assertTrue(men.by_id["M01"]["played"])
+        # B2 now plays M06 and referees M03 in the same slot.
+        self.assertTrue(any("mehrfach eingeteilt" in w for w in men.warnings))
+
+    def test_warnings_for_impossible_schedules(self):
+        self.schedule("M17", slot=8)
+        warnings = " ".join(load(self.root, "men").warnings)
+        self.assertIn("sind beide in Slot 8 auf Feld 1", warnings)
+        self.assertIn("M17 ist in Slot 8 geplant, braucht aber vorher", warnings)
+
+    def test_broken_files_are_explained(self):
+        cases = [
+            ("data/men/teams.json", '{"A": ["x",]}', "Zeile 1"),
+            ("data/men/teams.json", '{"A": ["x", "x"], "B": ["y"]}', "mehrfach"),
+            ("data/men/teams.json", '[]', "teams.json"),
+            ("results/men/group.json", {"M01": {"sets": [[20, 19]]}}, "M01"),
+            ("results/men/group.json", {"M17": {"sets": [[20, 10]]}}, "knockout.json"),
+            ("results/men/group.json", {"M99": {"sets": [[20, 10]]}}, "nicht im Spielplan"),
+            ("results/men/group.json", [], "results/men"),
+            ("data/men/delays.json", {"court3": 5}, "court3"),
+            ("data/men/lots.json", {"A": ["Niemand"]}, "Niemand"),
+            ("data/men/settings.json", {"start": "9 Uhr"}, "Uhrzeit"),
+        ]
+        for path, content, expected in cases:
+            with self.subTest(path=path, expected=expected):
+                original = (self.root / path).read_text(encoding="utf-8")
+                self.write(path, content)
+                with self.assertRaises(DataError) as caught:
+                    load(self.root, "men")
+                self.assertIn(expected, str(caught.exception))
+                self.write(path, original)
+        self.schedule("M17", team1="winner M25")
+        with self.assertRaisesRegex(DataError, "hängt von sich selbst ab"):
+            load(self.root, "men")
+
+    def test_many_random_tournaments_finish(self):
+        for seed in range(8):
+            men = play(self.root, "men", 26, seed)
+            places = [r["id"] for r in men.ranking]
+            if not men.warnings:  # a rare unresolved tie is reported instead
+                self.assertEqual(sorted(places), sorted(men.team_names))
+            for phase in ("group", "lower", "knockout"):
+                results_path(self.root, "men", phase).write_text("{}")
+
+
+if __name__ == "__main__":
+    unittest.main()
