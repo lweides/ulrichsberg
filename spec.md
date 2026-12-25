@@ -138,9 +138,10 @@ Both pages are built from the same data and show "last updated". Detailed layout
 
 ### `index.html` (mobile)
 
-- Tabs for men and women.
+- Same look as the monitor. Tabs for men and women, below them tabs for the phases: group phase, final round, final ranking.
+- The current phase is selected when the page opens and is followed until the visitor picks another one.
+- Each phase shows the current match per court (only in the current phase), its standings and all its matches in order of time, with court, score and referee.
 - Team filter: when and where do I play or referee next?
-- Standings, bracket, lower group, full schedule, final ranking.
 - Auto-refresh that keeps the selected tab and filter.
 
 The printed QR code points to the fixed GitHub Pages URL.
