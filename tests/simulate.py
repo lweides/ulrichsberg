@@ -26,6 +26,12 @@ def copy_project(folder, empty_results=True):
                 write_results(results_path(folder, key, phase), {})
 
 
+def use_sample_data(folder):
+    """Replace data/ with fixed sample data, so that tests do not depend on the real schedule."""
+    shutil.rmtree(folder / "data")
+    shutil.copytree(ROOT / "tests" / "sample" / "data", folder / "data")
+
+
 def random_sets(rng, best_of, target):
     sets = []
     while not is_decided(sets, best_of):

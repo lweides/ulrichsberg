@@ -14,17 +14,21 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from simulate import copy_project, play, random_sets  # noqa: E402
+from simulate import copy_project, play, random_sets, use_sample_data  # noqa: E402
 from tournament import load  # noqa: E402
 
 
 class Project(unittest.TestCase):
+    sample = True
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name) / "copy"
         self.remote = Path(temporary.name) / "remote.git"
         copy_project(self.root)
+        if self.sample:
+            use_sample_data(self.root)
         self.git("init", "-q", "-b", "main")
         for name, value in (("user.name", "Test"), ("user.email", "test@example.invalid"),
                             ("commit.gpgsign", "false"), ("core.hooksPath", os.devnull)):
@@ -143,7 +147,8 @@ class Input(Project):
 
 
 class FullTournament(Project):
-    """First match to final ranking, entered court by court through the menu."""
+    """First match to final ranking, entered court by court through the menu, with the real data."""
+    sample = False
 
     def test_full_tournament(self):
         rng = random.Random(4)

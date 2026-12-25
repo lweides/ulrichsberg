@@ -2,13 +2,14 @@ import json
 import sys
 import tempfile
 import unittest
+from itertools import combinations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from simulate import copy_project, play  # noqa: E402
+from simulate import copy_project, play, use_sample_data  # noqa: E402
 from tournament import (DataError, check_match, check_set, load, load_all, parse_result,  # noqa: E402
                         rank_teams, results_path)
 
@@ -79,14 +80,28 @@ class Ranking(unittest.TestCase):
         self.assertEqual(rank_teams("abcde", matches), [["d"], ["a"], ["b"], ["c"], ["e"]])
 
 
+class RealSchedule(unittest.TestCase):
+    def test_schedule_is_complete_and_has_no_conflicts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "copy"
+            copy_project(root)
+            for competition in load_all(root):
+                self.assertEqual(competition.warnings, [])
+                for group, teams in competition.groups.items():
+                    played = sorted(tuple(sorted((m["team1"]["id"], m["team2"]["id"])))
+                                    for m in competition.view if m["title"] == f"Gruppe {group}")
+                    self.assertEqual(played, sorted(combinations(sorted(teams), 2)))
+
+
 class Files(unittest.TestCase):
-    """Tests on a copy of the real data, with empty results."""
+    """Tests on a copy of the project with sample data and empty results."""
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name) / "copy"
         copy_project(self.root)
+        use_sample_data(self.root)
 
     def read(self, path):
         return json.loads((self.root / path).read_text(encoding="utf-8"))

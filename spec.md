@@ -55,24 +55,25 @@ No configuration needed, but keep the order in one small function that is easy t
 | Slot | Men court 1 | Court 2 | Women court 3 |
 |---|---|---|---|
 | 1-8 | Group phase | Group phase (men) | Group phase (also on court 4) |
-| 9 | QF1 | Men: lower group 1 | Lower group 1 |
-| 10 | QF2 | Men: lower group 2 | QF1 |
-| 11 | SF2 | Men: lower group 3 | QF2 |
-| 12 | SF1 | Conversion for the women | Lower group 2 |
-| 13 | 5th place | Women: SF2 | SF1 |
-| 14 | 3rd place | Women: lower group 3 | 5th place |
+| 9 | QF1 | Men: lower group 1 | QF1 |
+| 10 | QF2 | Men: lower group 2 | QF2 |
+| 11 | SF2 | Men: lower group 3 | Lower group 1 |
+| 12 | SF1 | Conversion for the women | SF2 |
+| 13 | 5th place | Women: SF1 | Lower group 2 |
+| 14 | 3rd place | Women: 5th place | Lower group 3 |
 | 15 | Final | Women: 3rd place | Final |
 
-In the group phase every court has 8 matches. Men: both groups on both courts. Women: group A and two matches of B (slots 1 and 8) on court 3, the rest of B on court 4, so that few teams have to change buildings.
+The final round is decided. For the group phase, 8 or 9 rounds is still open: both plans are in `varianten/`, and `data/` has the one with 8 rounds for now. With 9 rounds everything after the group phase is one slot (25 minutes) later.
 
-- All courts finish the group phase at the same time, and all three remaining courts finish the final round at the same time. Match 1 on court 1 is the first team of men's group A.
-- No women's team may have to change between courts 3 and 4 (playing or refereeing) without a free slot in between.
-- Every team of the women's lower group plays its first match on court 3 before or during the conversion, so that nobody in it waits until 15:30.
+In the group phase every court has 8 matches. Men and women use the same plan: group A and two matches of B (slots 1 and 8) on court 1 (women: 3), the rest of B on court 2 (women: 4).
+
+- All courts finish the group phase at the same time, and all three remaining courts finish the final round at the same time.
+- No team may be needed on another court (playing or refereeing) in the very next slot, so that a delay on one court does not spread to the others.
 - A court may be used by both competitions. The pages and the input script then show who plays there first, and the build warns if there is less time between them than the conversion needs.
 - Avoid back-to-back matches in the group phase where possible.
 - Stable match IDs (e.g. M01-M26, W01-W26) and team IDs (A1, B3). Schedule and results refer only to these. Unknown teams are placeholders ("2nd Group A", "Winner QF1") resolved by the build.
 - Matches can be moved between courts or reordered by editing the data files. IDs stay the same. No CLI support is needed for reordering. The build warns if a team plays or referees twice at the same time.
-- **Referees:** every match has a referee team that is not playing in that slot. In the group phase it comes from the same competition; in the final round men may referee women and the other way round, used only where it helps (5 of 20 matches). It is shown as a placeholder until known. Can be overridden in the schedule file. Teams referee directly before their own match as rarely as possible (group phase: men 3 times, women 3 times; final round: never). In the final round every team referees once or twice.
+- **Referees:** every match has a referee team that is not playing in that slot. Men referee only men, women only women. (The data files also allow a team from the other competition.) It is shown as a placeholder until known. Can be overridden in the schedule file. Teams referee directly before their own match as rarely as possible (per competition 3 times in the group phase, 2 times in the final round). In the final round every team referees once or twice, and never after a long wait following its last match.
 - **Times:** a start time and a planned match length per phase. Show times as approximate.
 - **Breaks:** can be scheduled with a name and duration (e.g. after the group phase). Later matches move accordingly. A break with a `court` (the conversion) is only shown and needs a free slot on that court.
 - **Delays:** a small data file with minutes of delay per court, edited by hand on the laptop. It applies to all unplayed matches on that court.
