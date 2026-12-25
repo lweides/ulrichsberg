@@ -65,7 +65,7 @@ No configuration needed, but keep the order in one small function that is easy t
 - Avoid back-to-back matches in the group phase where possible.
 - Stable match IDs (e.g. M01-M26, W01-W26) and team IDs (A1, B3). Schedule and results refer only to these. Unknown teams are placeholders ("2nd Group A", "Winner QF1") resolved by the build.
 - Matches can be moved between courts or reordered by editing the data files. IDs stay the same. No CLI support is needed for reordering. The build warns if a team plays or referees twice at the same time.
-- **Referees:** every match has a referee team from the same competition that is not playing in that slot, shown as a placeholder until known. Can be overridden in the schedule file.
+- **Referees:** every match has a referee team from the same competition that is not playing in that slot, shown as a placeholder until known. Can be overridden in the schedule file. Teams referee directly before their own match as rarely as possible (3 times in the group phase and once in the final round per competition; zero is impossible with 9 teams on 2 courts).
 - **Times:** a start time and a planned match length per phase. Show times as approximate.
 - **Breaks:** can be scheduled with a name and duration (e.g. after the group phase). Later matches move accordingly.
 - **Delays:** a small data file with minutes of delay per court, edited by hand on the laptop. It applies to all unplayed matches on that court.
