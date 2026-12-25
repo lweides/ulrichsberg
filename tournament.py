@@ -5,7 +5,7 @@ else: standings, pairings, times and the final ranking. Nothing computed is
 ever stored.
 
 References used in schedule.json:
-  "team A1"     first team listed in group A of teams.json
+  "team A1"     the team with the ID A1 in teams.json
   "rank A1"     winner of group A, known once all matches of the group are played
   "winner M17"  winner of match M17
   "loser M17"   loser of match M17
@@ -90,10 +90,14 @@ def check_match(sets, best_of, target):
 
 
 def parse_result(raw, rules):
-    """Turn one raw result into sets, winner (1 or 2) and flags. Raises ValueError."""
+    """Turn one raw result into sets, winner (1 or 2) and flags. Raises ValueError.
+
+    The result may carry its own best_of and points, so that a later change of
+    the settings does not touch matches that were already played.
+    """
     if not isinstance(raw, dict):
         raise ValueError("Das Ergebnis muss in { } stehen.")
-    unknown = set(raw) - {"sets", "forfeit", "shortened", "winner", "teams"}
+    unknown = set(raw) - {"sets", "forfeit", "shortened", "winner", "teams", "best_of", "points"}
     if unknown:
         raise ValueError(f"Unbekanntes Feld: {', '.join(sorted(unknown))}.")
     for flag in ("forfeit", "shortened"):
@@ -106,10 +110,13 @@ def parse_result(raw, rules):
     if (forfeit or shortened) and (not is_int(winner) or winner not in (1, 2)):
         raise ValueError('"winner" muss 1 oder 2 sein (erstes oder zweites Team).')
     teams = raw.get("teams")
-    if teams is not None and not (isinstance(teams, list) and len(teams) == 2):
-        raise ValueError('"teams" muss genau zwei Einträge haben.')
+    if teams is not None and not (isinstance(teams, list) and len(teams) == 2
+                                  and all(isinstance(t, str) for t in teams)):
+        raise ValueError('"teams" muss so aussehen: ["A1", "A2"].')
 
-    best_of, target = rules["best_of"], rules["points"]
+    best_of, target = raw.get("best_of", rules["best_of"]), raw.get("points", rules["points"])
+    if not (is_int(best_of) and best_of > 0 and best_of % 2 and is_int(target) and target > 0):
+        raise ValueError('"best_of" muss eine ungerade Zahl sein und "points" eine Zahl über 0.')
     if forfeit:
         one = [target, 0] if winner == 1 else [0, target]
         return {"sets": [list(one) for _ in range(best_of // 2 + 1)], "winner": winner,
@@ -196,10 +203,21 @@ def split(tier, criterion):
 
 # --- Reading files ----------------------------------------------------------
 
+def unique_keys(pairs):
+    """Without this, the last of two equal keys would win silently."""
+    keys = [key for key, _ in pairs]
+    for key in keys:
+        if keys.count(key) > 1:
+            raise DataError(f'"{key}" kommt mehrfach vor.')
+    return dict(pairs)
+
+
 def read_json(path, root):
     name = path.relative_to(root).as_posix()
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+    except DataError as error:
+        raise DataError(f"{name}: {error}")
     except FileNotFoundError:
         raise DataError(f"{name}: Datei fehlt.")
     except json.JSONDecodeError as error:
@@ -280,20 +298,24 @@ class Competition:
     # Reading and checking
 
     def _read_teams(self, raw):
-        """A team is a name or {"name": ..., "short": ...}; the short name is for tight spaces."""
+        """Each group maps team IDs to a name or {"name": ..., "short": ...}, in any order.
+
+        The short name is for tight spaces.
+        """
         self.groups, self.team_names, self.team_shorts = {}, {}, {}
         for group in ("A", "B"):
             teams = raw["teams"][group]
-            if not isinstance(teams, list):
-                self._problem("teams", f"Gruppe {group} muss eine Liste von Teamnamen sein.")
+            if not isinstance(teams, dict) or not all(re.fullmatch(group + r"[1-9]\d*", t) for t in teams):
+                self._problem("teams", f'Gruppe {group} muss so aussehen: '
+                                       f'{{"{group}1": "Teamname", "{group}2": "Teamname"}}.')
                 return
-            teams = [{"name": t} if isinstance(t, str) else t for t in teams]
+            ids, teams = list(teams), [{"name": t} if isinstance(t, str) else t for t in teams.values()]
             if not all(isinstance(t, dict) and "name" in t and set(t) <= {"name", "short"}
                        and all(isinstance(v, str) and v.strip() for v in t.values()) for t in teams):
                 self._problem("teams", f'Gruppe {group}: Jedes Team muss ein Name sein oder '
                                        f'{{"name": "Langer Name", "short": "Kurzname"}}.')
                 return
-            self.groups[group] = [f"{group}{i}" for i in range(1, len(teams) + 1)]
+            self.groups[group] = ids
             for tid, team in zip(self.groups[group], teams):
                 self.team_names[tid] = team["name"].strip()
                 self.team_shorts[tid] = team.get("short", team["name"]).strip()
@@ -360,6 +382,8 @@ class Competition:
         found = REFERENCE.fullmatch(str(reference))
         if not found:
             return False
+        if found[1] == "team":
+            return found[2] + found[3] in self.team_names
         if found[1]:
             return int(found[3]) <= len(self.groups[found[2]])
         return found[5] in self.matches
@@ -636,6 +660,11 @@ class Competition:
             if not m["played"]:
                 continue
             now = [m["team1"]["id"], m["team2"]["id"]]
+            if m["shortened"]:
+                score = [(sets_won(m["sets"])[n], sum(s[n] for s in m["sets"])) for n in (0, 1)]
+                if score[m["winner"] - 1] < score[2 - m["winner"]]:
+                    warn(f"{m['id']} ist verkürzt und {m['team' + str(m['winner'])]['name']} als Sieger "
+                         "eingetragen, lag aber zurück. Bitte prüfen.")
             before = self.recorded_teams[m["id"]]
             if None in now:
                 warn(f"ACHTUNG: {m['id']} hat ein Ergebnis, aber die Teams stehen nicht (mehr) fest.")
@@ -644,6 +673,14 @@ class Competition:
                 new = " gegen ".join(self.team_names[t] for t in now)
                 warn(f"ACHTUNG: {m['id']} wurde als {old} gespielt, die Paarung ist jetzt aber {new}. "
                      f"Bitte Ergebnisse prüfen.")
+
+    def record(self, mid):
+        """What a result keeps about its match: who played, and under which rules."""
+        match = self.by_id[mid]
+        teams = [match["team1"]["id"], match["team2"]["id"]]
+        rules = self.rules[match["phase"]]
+        return {**({} if None in teams else {"teams": teams}),
+                "best_of": rules["best_of"], "points": rules["points"]}
 
     def to_page(self):
         """Plain data for the pages."""

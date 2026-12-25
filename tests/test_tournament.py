@@ -149,7 +149,7 @@ class Files(unittest.TestCase):
         self.assertIsNone(men.by_id["M19"]["team1"]["id"])
         self.assertEqual(men.by_id["M22"]["team1"]["id"], "A4")  # place 4 is clear
         self.assertIn("Gleichstand", men.warnings[0])
-        names = self.read("data/men/teams.json")["A"]
+        names = list(self.read("data/men/teams.json")["A"].values())
         self.write("data/men/lots.json", {"A": [names[2], names[0], names[1]], "B": [], "lower": []})
         men = load(self.root, "men")
         self.assertEqual(men.by_id["M19"]["team1"]["id"], "A3")
@@ -171,7 +171,7 @@ class Files(unittest.TestCase):
     def test_times_breaks_and_delays(self):
         men = load(self.root, "men")
         self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M16", "M17", "M25")],
-                         ["09:00", "09:25", "12:45", "13:40", "16:20"])
+                         ["09:00", "09:25", "11:55", "12:50", "15:30"])
         self.write("data/men/delays.json", {"court1": 15, "court2": 0})
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
         men = load(self.root, "men")
@@ -180,13 +180,13 @@ class Files(unittest.TestCase):
 
     def test_moving_a_match(self):
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
-        self.schedule("M07", slot=5)
-        self.schedule("M09", slot=4)
+        self.schedule("M07", slot=4)
+        self.schedule("M09", slot=3)
         men = load(self.root, "men")
-        self.assertEqual((men.by_id["M07"]["time"], men.by_id["M09"]["time"]), ("10:40", "10:15"))
-        self.assertEqual([x["id"] for x in men.court_matches[2][:5]], ["M02", "M04", "M05", "M09", "M07"])
+        self.assertEqual((men.by_id["M07"]["time"], men.by_id["M09"]["time"]), ("10:15", "09:50"))
+        self.assertEqual([x["id"] for x in men.court_matches[2][:5]], ["M02", "M04", "M09", "M07", "M10"])
         self.assertTrue(men.by_id["M01"]["played"])
-        # A1 now plays M06 and referees M09 in the same slot.
+        # B5 now plays M05 and M09 in the same slot.
         self.assertTrue(any("mehrfach eingeteilt" in w for w in men.warnings))
 
     def test_warnings_for_impossible_schedules(self):
@@ -195,23 +195,42 @@ class Files(unittest.TestCase):
         self.assertIn("sind beide in Slot 8 auf Feld 1", warnings)
         self.assertIn("M17 ist in Slot 8 geplant, braucht aber vorher", warnings)
 
+    def test_order_of_teams_does_not_matter(self):
+        self.write("results/men/group.json", self.group_results())
+        before = load(self.root, "men")
+        teams = self.read("data/men/teams.json")
+        self.write("data/men/teams.json", {g: dict(reversed(teams[g].items())) for g in teams})
+        after = load(self.root, "men")
+        self.assertEqual((after.view, after.tables), (before.view, before.tables))
+
+    def test_shortened_match_warns_if_the_winner_was_behind(self):
+        for winner, sets, expected in ((1, [[12, 9]], 0), (2, [[12, 9]], 1), (2, [], 0), (1, [[9, 9]], 0)):
+            self.write("results/men/group.json", {"M01": {"sets": sets, "shortened": True, "winner": winner}})
+            self.assertEqual(len(load(self.root, "men").warnings), expected, (winner, sets))
+
     def test_short_names(self):
         teams = self.read("data/men/teams.json")
-        teams["A"][0] = {"name": "Ein sehr langer Name", "short": "Kurz"}
+        teams["A"]["A1"] = {"name": "Ein sehr langer Name", "short": "Kurz"}
         self.write("data/men/teams.json", teams)
         men = load(self.root, "men")
         self.assertEqual(men.by_id["M01"]["team1"], {"id": "A1", "name": "Ein sehr langer Name", "short": "Kurz"})
-        self.assertEqual(men.by_id["M01"]["team2"]["short"], teams["A"][1])
+        self.assertEqual(men.by_id["M01"]["team2"]["short"], teams["A"]["A2"])
         self.assertIn("Ein sehr langer Name", [r["name"] for r in men.tables["A"]["rows"]])
 
     def test_broken_files_are_explained(self):
         cases = [
-            ("data/men/teams.json", '{"A": ["x",]}', "Zeile 1"),
-            ("data/men/teams.json", '{"A": ["x", "x"], "B": ["y"]}', "mehrfach"),
+            ("data/men/teams.json", '{"A": {"A1": "x",}}', "Zeile 1"),
+            ("data/men/teams.json", '{"A": {"A1": "x", "A2": "x"}, "B": {"B1": "y"}}', "mehrfach"),
+            ("data/men/teams.json", '{"A": {"A1": "x", "A1": "z"}, "B": {"B1": "y"}}', '"A1" kommt mehrfach'),
+            ("data/men/teams.json", {"A": ["x"], "B": ["y"]}, "Gruppe A"),
+            ("data/men/teams.json", {"A": {"B1": "x"}, "B": {"B1": "y"}}, "Gruppe A"),
+            ("results/men/group.json", '{"M01": {"sets": [[20, 1]]}, "M01": {"sets": [[1, 20]]}}', '"M01" kommt mehrfach'),
+            ("results/men/group.json", {"M01": {"sets": [[20, 1]], "teams": [["A1"], ["A2"]]}}, "teams"),
+            ("results/men/group.json", {"M01": {"sets": [[20, 1]], "best_of": 2}}, "best_of"),
             ("data/men/teams.json", '[]', "teams.json"),
-            ("data/men/teams.json", {"A": [{"short": "x"}], "B": ["y"]}, "Gruppe A"),
-            ("data/men/teams.json", {"A": [{"name": "x", "kurz": "z"}], "B": ["y"]}, "Gruppe A"),
-            ("data/men/teams.json", {"A": [{"name": "x", "short": "y"}], "B": ["y"]}, "Kurzname"),
+            ("data/men/teams.json", {"A": {"A1": {"short": "x"}}, "B": {"B1": "y"}}, "Gruppe A"),
+            ("data/men/teams.json", {"A": {"A1": {"name": "x", "kurz": "z"}}, "B": {"B1": "y"}}, "Gruppe A"),
+            ("data/men/teams.json", {"A": {"A1": {"name": "x", "short": "y"}}, "B": {"B1": "y"}}, "Kurzname"),
             ("results/men/group.json", {"M01": {"sets": [[20, 19]]}}, "M01"),
             ("results/men/group.json", {"M17": {"sets": [[20, 10]]}}, "knockout.json"),
             ("results/men/group.json", {"M99": {"sets": [[20, 10]]}}, "nicht im Spielplan"),

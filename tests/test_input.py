@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from simulate import copy_project, random_sets  # noqa: E402
+from simulate import copy_project, play, random_sets  # noqa: E402
 from tournament import load  # noqa: E402
 
 
@@ -58,7 +58,7 @@ class Input(Project):
         output = self.run_input("1", "abc", "20:19", "20:15", "vielleicht", "j", "3", "18-20", "j", "q")
         self.assertIn("Bitte so eingeben", output)
         self.assertIn("mindestens 2 Punkte", output)
-        self.assertEqual(self.results(), {"M01": {"sets": [[20, 15]], "teams": ["A1", "A2"]}})
+        self.assertEqual(self.results(), {"M01": {"sets": [[20, 15]], "teams": ["A1", "A2"], "best_of": 1, "points": 20}})
         self.assertEqual(self.pushed("results/men/group.json"), self.results())
         self.assertEqual(self.pushed("results/women/group.json")["W01"]["sets"], [[18, 20]])
         self.assertTrue((self.root / "dist" / "monitor.html").exists())
@@ -93,6 +93,40 @@ class Input(Project):
         output = self.run_input("", "q")
         self.assertIn("data/men/delays.json, Zeile 1", output)
         self.assertEqual(self.pushed("data/men/delays.json")["court1"], 15)
+
+    def test_format_change_keeps_played_matches(self):
+        path = self.root / "results" / "men" / "group.json"
+        path.write_text('{"M02": {"sets": [[20, 9]]}, "M04": {"forfeit": true, "winner": 1}}')
+        self.run_input("1", "20:15", "j", "q")
+        self.assertEqual(self.results()["M02"], {"sets": [[20, 9]], "teams": ["B1", "B2"], "best_of": 1, "points": 20})
+        settings = self.root / "data" / "men" / "settings.json"
+        settings.write_text(settings.read_text().replace('"points": 20', '"points": 15'))
+        output = self.run_input("1", "20:15", "15:10", "j", "q")
+        self.assertNotIn("Fehler", output)
+        self.assertEqual(self.pushed("results/men/group.json")["M03"]["points"], 15)
+        self.assertEqual(load(self.root, "men").by_id["M04"]["sets"], [[20, 0]])
+
+    def test_hand_entered_result_warns_when_its_teams_change(self):
+        play(self.root, "men", 18)
+        semifinal, path = "M20", self.root / "results" / "men" / "knockout.json"
+        results = self.results("knockout")
+        results[semifinal] = {"sets": [[15, 5], [15, 5]]}
+        path.write_text(json.dumps(results))
+        self.run_input("q")
+        results = self.results("knockout")
+        results["M17"]["sets"] = [s[::-1] for s in results["M17"]["sets"]]
+        path.write_text(json.dumps(results))
+        self.assertIn(f"ACHTUNG: {semifinal}", self.run_input("q"))
+
+    def test_locked_pages_do_not_stop_the_entry(self):
+        self.run_input("q")
+        shutil.rmtree(self.root / "dist")
+        (self.root / "dist").write_text("in the way")  # works on every system, unlike permissions
+        output = self.run_input("1", "20:15", "j", "2", "20:8", "j", "q")
+        self.assertIn("nicht geschrieben", output)
+        self.assertEqual(sorted(self.pushed("results/men/group.json")), ["M01", "M02"])
+        (self.root / "dist").unlink()
+        self.assertNotIn("nicht geschrieben", self.run_input("q"))
 
     def test_only_data_and_results_are_committed(self):
         (self.root / "private.txt").write_text("x")

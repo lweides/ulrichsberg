@@ -47,7 +47,7 @@ const shortName = (team) => team.id ? escapeHtml(team.short)
 function matchList(matches, currentId, group) {
   const rows = matches.map((m) => {
     const side = (team, n) => `<span class="min-w-0 truncate ${m.winner === n ? "font-bold" : ""}">${shortName(team)}</span>`;
-    const details = [group ? "" : escapeHtml(m.title), m.forfeit ? "Wertung" : "", `Schiedsgericht: ${shortName(m.referee)}`];
+    const details = [escapeHtml(m.title), m.forfeit ? "Wertung" : "", `Schiedsgericht: ${shortName(m.referee)}`];
     return `<li class="flex ${group ? "max-h-16" : "max-h-20"} min-h-0 flex-1 flex-col justify-center border-t border-slate-200 px-1.5 first:border-t-0 ${m.id === currentId ? "bg-amber-200" : ""}">
       <div class="flex gap-1.5"><span class="w-13 shrink-0 tabular-nums text-slate-600">${m.time}</span>${side(m.team1, 1)}<span class="shrink-0">–</span>${side(m.team2, 2)}<span class="ml-auto shrink-0 font-bold tabular-nums">${matchScore(m)}</span></div>
       <div class="truncate pl-14.5 text-base leading-tight tracking-normal text-slate-600">${details.filter(Boolean).join(" · ")}</div></li>`;

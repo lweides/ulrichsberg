@@ -48,7 +48,8 @@ def play(folder, key, matches, seed=1):
         rules = competition.rules[match["phase"]]
         path = results_path(folder, key, match["phase"])
         results = read_json(path, folder)
-        results[match["id"]] = {"sets": random_sets(rng, rules["best_of"], rules["points"]), "teams": teams}
+        results[match["id"]] = {"sets": random_sets(rng, rules["best_of"], rules["points"]),
+                                **competition.record(match["id"])}
         write_results(path, results)
     return load(folder, key)
 

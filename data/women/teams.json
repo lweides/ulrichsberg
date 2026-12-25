@@ -1,15 +1,15 @@
 {
-  "A": [
-    "Damen 1",
-    "Damen 2",
-    "Damen 3",
-    "Damen 4"
-  ],
-  "B": [
-    "Damen 5",
-    "Damen 6",
-    "Damen 7",
-    "Damen 8",
-    "Damen 9"
-  ]
+  "A": {
+    "A1": "Damen 1",
+    "A2": "Damen 2",
+    "A3": "Damen 3",
+    "A4": "Damen 4"
+  },
+  "B": {
+    "B1": "Damen 5",
+    "B2": "Damen 6",
+    "B3": "Damen 7",
+    "B4": "Damen 8",
+    "B5": "Damen 9"
+  }
 }

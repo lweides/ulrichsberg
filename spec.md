@@ -50,20 +50,20 @@ No configuration needed, but keep the order in one small function that is easy t
 
 ## 3. Schedule
 
-26 matches per competition in 15 slots on 2 courts:
+26 matches per competition in 13 slots on 2 courts:
 
 | Slot | Matches |
 |---|---|
-| 1-10 | Group phase: A on the first court (6 matches, slots 1, 2, 4, 5, 7, 8), B on the second (10 matches) |
-| 11 | QF1, QF2 |
-| 12 | SF1, SF2 |
-| 13 | 5th place, lower group match 1 |
-| 14 | 3rd place, lower group match 2 |
-| 15 | Final, lower group match 3 |
+| 1-8 | Group phase, 8 matches per court: A and two matches of B (slots 3 and 8) on the first court, the rest of B on the second |
+| 9 | QF1, QF2 |
+| 10 | SF1, SF2 |
+| 11 | 5th place, lower group match 1 |
+| 12 | 3rd place, lower group match 2 |
+| 13 | Final, lower group match 3 |
 
-- Each group plays all its group matches on one court. Match 1 on court 1 is the first team of men's group A.
+- Both courts finish each phase at the same time. Each group stays on one court, except for the two matches of group B that balance the courts. Match 1 on court 1 is the first team of men's group A.
 - Avoid back-to-back matches in the group phase where possible.
-- Stable match IDs (e.g. M01-M26, W01-W26). Unknown teams are placeholders ("2nd Group A", "Winner QF1") resolved by the build.
+- Stable match IDs (e.g. M01-M26, W01-W26) and team IDs (A1, B3). Schedule and results refer only to these. Unknown teams are placeholders ("2nd Group A", "Winner QF1") resolved by the build.
 - Matches can be moved between courts or reordered by editing the data files. IDs stay the same. No CLI support is needed for reordering. The build warns if a team plays or referees twice at the same time.
 - **Referees:** every match has a referee team from the same competition that is not playing in that slot, shown as a placeholder until known. Can be overridden in the schedule file.
 - **Times:** a start time and a planned match length per phase. Show times as approximate.
@@ -80,7 +80,7 @@ Suggested layout:
 
 ```
 data/        teams, schedule, settings, delays (edited by hand)
-results/     raw results only, keyed by match ID (written by the input script)
+results/     raw results keyed by match ID, with the teams and rules they were played under
 build.py     data + results -> dist/
 input.py     guided result entry
 assets/      compiled Tailwind CSS, QR code image for printing

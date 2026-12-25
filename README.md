@@ -38,7 +38,7 @@ Für Herren (`data/men/`) und Damen (`data/women/`) gibt es jeweils eigene Datei
 
 | Datei | Inhalt |
 |---|---|
-| `teams.json` | Teamnamen in Gruppe A und B. Nur Teamnamen, keine Personen. Optional mit Kurzname, siehe unten. |
+| `teams.json` | Teamnamen in Gruppe A und B, jeweils mit fester Kennung (`A1`, `B3`). Nur Teamnamen, keine Personen. Optional mit Kurzname, siehe unten. |
 | `settings.json` | Beginn, Felder, Sätze (`best_of`), Punkte und geplante Minuten pro Phase, Pausen |
 | `schedule.json` | Spielplan, eine Zeile pro Spiel |
 | `delays.json` | Verspätung in Minuten pro Feld |
@@ -47,11 +47,13 @@ Für Herren (`data/men/`) und Damen (`data/women/`) gibt es jeweils eigene Datei
 Passt ein langer Teamname nicht in die Spielliste am Monitor (dort steht dann „…“), statt des Namens einen Kurznamen dazuschreiben. Er wird nur in dieser Liste verwendet, sonst überall der volle Name:
 
 ```json
-"A": [
-  {"name": "Sportunion Aigen-Schlägl", "short": "SU Aigen"},
-  "Block Party"
-]
+"A": {
+  "A1": {"name": "Sportunion Aigen-Schlägl", "short": "SU Aigen"},
+  "A2": "Block Party"
+}
 ```
+
+Spielplan und Ergebnisse beziehen sich nur auf die Kennung. Namen lassen sich jederzeit ändern, die Reihenfolge der Zeilen ist egal. Kennungen nach dem ersten Ergebnis nicht mehr vertauschen.
 
 Nach jeder Änderung `python3 build.py` (Windows: `py build.py`) starten. Das Skript meldet Tippfehler mit Datei und Zeile und warnt, wenn ein Team doppelt eingeteilt ist.
 
@@ -79,7 +81,11 @@ python3 tests/simulate.py ../probe 17
 
 In `schedule.json` in der Zeile des Spiels `slot` (Reihenfolge) und `court` (Feld) ändern. Nummer, Paarung und Ergebnis bleiben, die Zeiten werden neu berechnet. Das Schiedsgericht steht in derselben Zeile bei `referee`.
 
-Teams werden so angegeben: `team A1` (erstes Team der Gruppe A in `teams.json`), `rank A1` (Erster der Gruppe A), `winner M17`, `loser M17`.
+Teams werden so angegeben: `team A1` (Kennung in `teams.json`), `rank A1` (Erster der Gruppe A), `winner M17`, `loser M17`.
+
+### Kürzer spielen bei Zeitnot
+
+In `settings.json` bei der Phase `points` oder `best_of` ändern, dann `p` eingeben. Das gilt für alle noch offenen Spiele. Schon eingetragene Ergebnisse behalten ihre Regeln. Ergebnisse von Hand vorher mit `p` übernehmen.
 
 ### Ergebnis korrigieren, Wertung, Abbruch
 
@@ -97,7 +103,7 @@ Diese Fälle werden direkt in den Dateien eingetragen: `results/men/` oder `resu
 - **Nicht angetreten:** `forfeit`. Das Ergebnis (z. B. 0:20) wird automatisch gesetzt.
 - **Verkürzt oder abgebrochen:** `shortened` mit dem Stand der Sätze.
 - `winner` ist 1 für das erste und 2 für das zweite Team laut Spielplan.
-- `teams` trägt das Skript selbst ein: wer tatsächlich gespielt hat. Nicht ändern.
+- `teams`, `best_of` und `points` ergänzt das Skript selbst, auch bei Einträgen von Hand: wer tatsächlich gespielt hat und nach welchen Regeln. Nicht ändern.
 
 Beginnt eine Warnung mit **ACHTUNG**, hat eine Korrektur die Paarung eines schon gespielten Spiels verändert. Dann dieses Ergebnis prüfen. Es zählt sonst für die neue Paarung.
 

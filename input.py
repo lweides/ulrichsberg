@@ -8,9 +8,10 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 from build import ROOT, build, use_utf8
-from tournament import (DataError, check_set, is_decided, load_all, parse_result, read_json,
+from tournament import (PHASES, DataError, check_set, is_decided, load_all, parse_result, read_json,
                         results_path, sets_won, write_results)
 
 GIT_TIMEOUT = 20  # seconds; a slow network must not block result entry for long
@@ -71,7 +72,8 @@ def indent(text):
 def publish(message):
     """Build the pages, then commit and push. Broken files are never published."""
     try:
-        warnings = build()
+        complete_results()
+        warnings = build_pages()
     except DataError as error:
         show_problems(error)
         print("Es wurde nichts veröffentlicht.")
@@ -79,6 +81,34 @@ def publish(message):
     for warning in warnings:
         print(f"Warnung: {warning}")
     commit_and_push(message)
+
+
+def build_pages():
+    """Build the pages. A locked file must not stop result entry or publishing."""
+    for attempt in range(4):
+        try:
+            return build()
+        except OSError as error:
+            problem = error
+            time.sleep(0.5)
+    print("Die Seiten auf diesem Laptop konnten nicht geschrieben werden, der Monitor ist nicht aktuell.")
+    print(f"Mit [p] erneut versuchen. Meldung: {problem}")
+    return []
+
+
+def complete_results():
+    """Add teams and rules to results entered by hand, so later changes elsewhere cannot alter them."""
+    for competition in load_all(ROOT):
+        for phase in PHASES:
+            path = results_path(ROOT, competition.key, phase)
+            results = read_json(path, ROOT)
+            complete = {mid: {**competition.record(mid), **result} if mid in competition.by_id else result
+                        for mid, result in results.items()}
+            if complete != results:
+                try:
+                    write_results(path, complete)
+                except OSError as error:
+                    print(f"{path.name} konnte nicht ergänzt werden: {error}")
 
 
 def show_problems(error):
@@ -133,7 +163,7 @@ def enter_result(competition, match):
         if answer in ("n", "nein"):
             raise Cancelled
 
-    if save(competition, match, {"sets": sets, "teams": [first["id"], second["id"]]}):
+    if save(competition, match, {"sets": sets, **competition.record(match["id"])}):
         publish(f"{match['id']}: {score}")
 
 
