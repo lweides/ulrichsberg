@@ -60,7 +60,7 @@ class Input(Project):
         self.assertIn("mindestens 2 Punkte", output)
         self.assertEqual(self.results(), {"M01": {"sets": [[20, 15]], "teams": ["A1", "A2"], "best_of": 1, "points": 20}})
         self.assertEqual(self.pushed("results/men/group.json"), self.results())
-        self.assertEqual(self.pushed("results/women/group.json")["W01"]["sets"], [[18, 20]])
+        self.assertEqual(self.pushed("results/women/group.json")["W15"]["sets"], [[18, 20]])
         self.assertTrue((self.root / "dist" / "monitor.html").exists())
         self.assertEqual(self.git("status", "--porcelain", "data", "results"), "")
 
@@ -78,11 +78,11 @@ class Input(Project):
         shutil.move(self.remote, away)
         output = self.run_input("1", "20:15", "j", "2", "20:8", "j", "q")
         self.assertIn("noch nicht hochgeladen", output)
-        self.assertEqual(sorted(self.results()), ["M01", "M02"])
+        self.assertEqual(sorted(self.results()), ["M01", "M12"])
         shutil.move(away, self.remote)
         self.assertEqual(self.pushed("results/men/group.json"), {})
         self.assertIn("Veröffentlicht", self.run_input("q"))
-        self.assertEqual(sorted(self.pushed("results/men/group.json")), ["M01", "M02"])
+        self.assertEqual(sorted(self.pushed("results/men/group.json")), ["M01", "M12"])
 
     def test_hand_edits_are_published_but_broken_files_are_not(self):
         path = self.root / "data" / "men" / "delays.json"
@@ -124,7 +124,7 @@ class Input(Project):
         (self.root / "dist").write_text("in the way")  # works on every system, unlike permissions
         output = self.run_input("1", "20:15", "j", "2", "20:8", "j", "q")
         self.assertIn("nicht geschrieben", output)
-        self.assertEqual(sorted(self.pushed("results/men/group.json")), ["M01", "M02"])
+        self.assertEqual(sorted(self.pushed("results/men/group.json")), ["M01", "M12"])
         (self.root / "dist").unlink()
         self.assertNotIn("nicht geschrieben", self.run_input("q"))
 

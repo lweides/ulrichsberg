@@ -77,11 +77,17 @@ python3 tests/simulate.py ../probe 17
 
 `data/men/delays.json`: `{ "court1": 0, "court2": 15 }`. Gilt für alle noch nicht gespielten Spiele auf dem Feld.
 
+Feld 2 wird von beiden benutzt: zuerst Herren, nach dem Umbau Damen. Eine Verspätung dort deshalb bei Bedarf in beiden Dateien eintragen. Bleibt zu wenig Zeit für den Umbau, erscheint eine Warnung.
+
+### Umbau von Feld 2
+
+Der Umbau steht in `data/women/settings.json` bei `breaks`, mit `"court": 2`. So eine Pause wird nur angezeigt und verschiebt keine Spiele. Im Spielplan muss dafür auf diesem Feld eine Runde frei sein.
+
 ### Spiel verschieben
 
 In `schedule.json` in der Zeile des Spiels `slot` (Reihenfolge) und `court` (Feld) ändern. Nummer, Paarung und Ergebnis bleiben, die Zeiten werden neu berechnet. Das Schiedsgericht steht in derselben Zeile bei `referee`.
 
-Teams werden so angegeben: `team A1` (Kennung in `teams.json`), `rank A1` (Erster der Gruppe A), `winner M17`, `loser M17`.
+Teams werden so angegeben: `team A1` (Kennung in `teams.json`), `rank A1` (Erster der Gruppe A), `winner M17`, `loser M17`. Beim Schiedsgericht geht auch ein Team aus dem anderen Bewerb, mit `men` oder `women` davor: `women rank A3`, `men loser M18`.
 
 ### Kürzer spielen bei Zeitnot
 

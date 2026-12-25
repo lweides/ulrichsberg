@@ -170,23 +170,62 @@ class Files(unittest.TestCase):
 
     def test_times_breaks_and_delays(self):
         men = load(self.root, "men")
-        self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M16", "M17", "M25")],
-                         ["09:00", "09:25", "11:55", "12:50", "15:30"])
+        self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M14", "M17", "M25")],
+                         ["09:00", "09:25", "11:55", "12:50", "16:50"])
         self.write("data/men/delays.json", {"court1": 15, "court2": 0})
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
         men = load(self.root, "men")
         self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M04")], ["09:00", "09:40", "09:25"])
-        self.assertEqual(load(self.root, "women").by_id["W03"]["time"], "09:25")
+        self.assertEqual(load(self.root, "women").by_id["W13"]["time"], "09:25")
+
+    def test_court_changes_from_men_to_women(self):
+        def courts(competition):
+            return [(c["court"], c["busy"]) for c in competition.to_page()["courts"]]
+
+        men, women = load_all(self.root)
+        self.assertEqual(men.warnings + women.warnings, [])
+        self.assertEqual((courts(men), courts(women)), ([(1, False), (2, False)], [(3, False), (4, False)]))
+        self.assertEqual([m["time"] for m in women.view if m["court"] == 2], ["15:30", "16:10", "16:50"])
+        self.assertEqual([(b["name"], b["time"], b["court"]) for b in women.break_times],
+                         [("Mittagspause", "12:20", None), ("Umbau auf Damenfeld", "14:50", 2)])
+        play(self.root, "women", 16)
+        self.assertEqual(courts(load_all(self.root)[1]), [(2, True), (3, False)])
+        play(self.root, "men", 22)  # the men are finished on court 2
+        self.assertEqual(courts(load_all(self.root)[1]), [(2, False), (3, False)])
+
+    def test_referees_from_the_other_competition(self):
+        men, women = load_all(self.root)
+        self.assertEqual(men.by_id["M17"]["referee"],
+                         {"id": None, "name": "3. Gruppe A (Damen)", "short": "3. Gruppe A (D)"})
+        play(self.root, "women", 16)
+        men, women = load_all(self.root)
+        third = women.tables["A"]["rows"][2]
+        self.assertEqual(men.by_id["M17"]["referee"]["id"], "women " + third["id"])
+        self.assertEqual(men.by_id["M17"]["referee"]["name"], third["name"] + " (Damen)")
+        for referee, expected in (("women rank A4", "gleichzeitig mehrfach"), ("women winner W17", "erst nach W17")):
+            self.schedule("M17", referee=referee)
+            self.assertIn(expected, " ".join(load_all(self.root)[0].warnings))
+        for referee in ("women rank A7", "women winner W99", "men rank A1", "women"):
+            self.schedule("M17", referee=referee)
+            with self.assertRaisesRegex(DataError, "M17"):
+                load_all(self.root)
+
+    def test_too_little_time_to_change_a_court(self):
+        for delay, expected in ((10, None), (15, "bleiben nur 25 Minuten, nötig sind 30"), (60, "überschneiden")):
+            self.write("data/men/delays.json", {"court1": 0, "court2": delay})
+            warnings = load_all(self.root)[1].warnings
+            self.assertEqual(len(warnings), 1 if expected else 0)
+            self.assertIn(expected or "", " ".join(warnings))
 
     def test_moving_a_match(self):
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
-        self.schedule("M07", slot=4)
+        self.schedule("M05", slot=5)
         self.schedule("M09", slot=3)
         men = load(self.root, "men")
-        self.assertEqual((men.by_id["M07"]["time"], men.by_id["M09"]["time"]), ("10:15", "09:50"))
-        self.assertEqual([x["id"] for x in men.court_matches[2][:5]], ["M02", "M04", "M09", "M07", "M10"])
+        self.assertEqual((men.by_id["M05"]["time"], men.by_id["M09"]["time"]), ("10:40", "09:50"))
+        self.assertEqual([x["id"] for x in men.court_matches[2][:5]], ["M12", "M04", "M09", "M08", "M05"])
         self.assertTrue(men.by_id["M01"]["played"])
-        # B5 now plays M05 and M09 in the same slot.
+        # B4 now plays M16 and M09 in the same slot.
         self.assertTrue(any("mehrfach eingeteilt" in w for w in men.warnings))
 
     def test_warnings_for_impossible_schedules(self):
@@ -238,6 +277,9 @@ class Files(unittest.TestCase):
             ("data/men/delays.json", {"court3": 5}, "court3"),
             ("data/men/lots.json", {"A": ["Niemand"]}, "Niemand"),
             ("data/men/settings.json", {"start": "9 Uhr"}, "Uhrzeit"),
+            ("data/men/settings.json", {**json.loads((self.root / "data/men/settings.json").read_text()),
+                                        "breaks": [{"after_slot": 1, "name": "x", "minutes": 5, "court": 4}]},
+             "Feld 4"),
         ]
         for path, content, expected in cases:
             with self.subTest(path=path, expected=expected):

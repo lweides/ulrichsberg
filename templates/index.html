@@ -33,14 +33,20 @@ const competition = () => page.competitions.find((x) => x.key === chosen.tab) ||
 const accent = (c) => c.key === "men" ? "bg-sky-800 text-white" : "bg-emerald-800 text-white";
 const heading = (text) => `<h2 class="pt-2 text-lg font-bold leading-tight">${text}</h2>`;
 
-function currentMatch(c, { court, next }) {
+function currentMatch(c, { court, next, busy }) {
   const m = c.matches.find((x) => x.id === next[0]);
-  const body = m ? `<div class="flex justify-between gap-3 text-sm text-slate-600"><span>${m.team1.id && m.team2.id ? "Aktuell" : "Wartet"} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+  const body = m ? `<div class="flex justify-between gap-3 text-sm text-slate-600"><span>${matchState(m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
     <div class="break-words py-1 text-lg font-bold leading-snug"><div>${teamName(m.team1)}</div><div>${teamName(m.team2)}</div></div>
     <div class="break-words text-sm text-slate-600">Schiedsgericht: ${teamName(m.referee)}</div>`
-    : `<div class="text-slate-500">Alle Spiele beendet</div>`;
+    : `<div class="text-slate-500">${courtDone(c)}</div>`;
   return `<div class="overflow-hidden rounded-xl bg-white"><div class="px-3 py-1 font-bold ${accent(c)}">Feld ${court}</div><div class="px-3 py-2">${body}</div></div>`;
 }
+
+// Matches of the other competition where this team is the referee. Their referee ID is "women A3".
+const refereeElsewhere = (c, team) => page.competitions.filter((x) => x !== c)
+  .flatMap((x) => x.matches.filter((m) => m.referee.id === `${c.key} ${team}`)
+    .map((m) => ({ ...m, title: `${x.name}, ${m.title}`, referee: { ...m.referee, id: team } })));
+const byTime = (a, b) => a.slot - b.slot || a.court - b.court;
 
 function matchRow(m, team, current) {
   const side = (t, n) => `<div class="flex justify-between gap-3 ${m.winner === n ? "font-bold" : ""}">
@@ -55,17 +61,19 @@ function matchRow(m, team, current) {
 
 // All matches of one phase in order of time, with the breaks before and between them.
 function matchList(c, phase, team) {
-  const matches = c.matches.filter((m) => (m.phase === "group") === (phase === "group"));
-  const shown = matches.filter((m) => !team || [m.team1.id, m.team2.id, m.referee.id].includes(team));
+  const inPhase = (m) => (m.phase === "group") === (phase === "group");
+  const matches = c.matches.filter(inPhase);
+  const shown = !team ? matches : [...matches.filter((m) => [m.team1.id, m.team2.id, m.referee.id].includes(team)),
+    ...refereeElsewhere(c, team).filter(inPhase)].sort(byTime);
   if (!shown.length) return `<p class="rounded-xl bg-white p-3 text-slate-600">Für dieses Team steht hier noch kein Spiel fest.</p>`;
-  const current = c.courts.map((x) => x.next[0]);
+  const current = c.courts.filter((x) => !x.busy).map((x) => x.next[0]);
   const firstSlot = Math.min(...matches.map((m) => m.slot));
   const breaks = c.breaks.filter((b) => b.after_slot >= firstSlot - 1);
   let rows = "";
   for (const m of shown) {
     while (breaks.length && breaks[0].after_slot < m.slot) {
       const b = breaks.shift();
-      rows += `<li class="flex gap-3 border-t border-slate-200 bg-slate-200 px-3 py-2 first:border-t-0"><span class="w-12 shrink-0 tabular-nums text-slate-600">${b.time}</span><span>${escapeHtml(b.name)} (${b.minutes} Min.)</span></li>`;
+      rows += `<li class="flex gap-3 border-t border-slate-200 bg-slate-200 px-3 py-2 first:border-t-0"><span class="w-12 shrink-0 tabular-nums text-slate-600">${b.time}</span><span>${b.court ? `Feld ${b.court}: ` : ""}${escapeHtml(b.name)} (${b.minutes} Min.)</span></li>`;
     }
     rows += matchRow(m, team, current.includes(m.id));
   }
@@ -82,7 +90,7 @@ function table(title, data, team) {
 function teamBox(c, team) {
   const open = c.matches.filter((m) => !m.played);
   const play = open.find((m) => m.team1.id === team || m.team2.id === team);
-  const referee = open.find((m) => m.referee.id === team);
+  const referee = [...open, ...refereeElsewhere(c, team).filter((m) => !m.played)].sort(byTime).find((m) => m.referee.id === team);
   const line = (label, m, text) => `<div class="pt-2"><div class="text-sm text-slate-600">${label}</div>${m
     ? `<div class="text-lg font-bold leading-snug">ca. ${m.time}, Feld ${m.court}</div><div class="break-words">${text(m)}</div>`
     : `<div>Derzeit nichts eingeteilt</div>`}</div>`;

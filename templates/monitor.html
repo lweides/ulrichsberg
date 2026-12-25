@@ -19,11 +19,10 @@
 /*COMMON*/
 const page = readPage(document.getElementById("data").textContent);
 
-function currentMatch(m) {
-  if (!m) return `<div class="flex h-38 items-center justify-center rounded-xl bg-white text-2xl text-slate-500">Alle Spiele beendet</div>`;
-  const waiting = !(m.team1.id && m.team2.id);
+function currentMatch(c, m, busy) {
+  if (!m) return `<div class="flex h-38 items-center justify-center rounded-xl bg-white text-2xl text-slate-500">${courtDone(c)}</div>`;
   return `<div class="flex h-38 flex-col justify-between rounded-xl bg-white px-4 py-3">
-    <div class="flex justify-between text-xl leading-tight text-slate-600"><span class="truncate">${waiting ? "Wartet" : "Aktuell"} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+    <div class="flex justify-between text-xl leading-tight text-slate-600"><span class="truncate">${matchState(m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
     <div class="text-3xl font-bold leading-tight">
       <div class="truncate">${teamName(m.team1)}</div>
       <div class="truncate">${teamName(m.team2)}</div>
@@ -44,11 +43,13 @@ const shortName = (team) => team.id ? escapeHtml(team.short)
   : teamName(team).replace("Viertelfinale", "VF").replace("Halbfinale", "HF").replace("Verlierer", "Verl.").replace("Spiel um ", "");
 
 // All matches of one court in the current phase. The rows share the fixed height, so extra matches still fit.
-function matchList(matches, currentId, group) {
-  const rows = matches.map((m) => {
+function matchList(matches, currentId, group, breaks) {
+  const rows = matches.map((m, i) => {
+    const pause = breaks.filter((b) => b.after_slot < m.slot && (i === 0 || b.after_slot >= matches[i - 1].slot))
+      .map((b) => `<li class="flex gap-1.5 bg-slate-200 px-1.5 py-1"><span class="w-13 shrink-0 tabular-nums text-slate-600">${b.time}</span><span class="truncate">${escapeHtml(b.name)} (${b.minutes} Min.)</span></li>`).join("");
     const side = (team, n) => `<span class="min-w-0 truncate ${m.winner === n ? "font-bold" : ""}">${shortName(team)}</span>`;
     const details = [escapeHtml(m.title), m.forfeit ? "Wertung" : "", `Schiedsgericht: ${shortName(m.referee)}`];
-    return `<li class="flex ${group ? "max-h-16" : "max-h-20"} min-h-0 flex-1 flex-col justify-center border-t border-slate-200 px-1.5 first:border-t-0 ${m.id === currentId ? "bg-amber-200" : ""}">
+    return `${pause}<li class="flex ${group ? "max-h-16" : "max-h-20"} min-h-0 flex-1 flex-col justify-center border-t border-slate-200 px-1.5 first:border-t-0 ${m.id === currentId ? "bg-amber-200" : ""}">
       <div class="flex gap-1.5"><span class="w-13 shrink-0 tabular-nums text-slate-600">${m.time}</span>${side(m.team1, 1)}<span class="shrink-0">–</span>${side(m.team2, 2)}<span class="ml-auto shrink-0 font-bold tabular-nums">${matchScore(m)}</span></div>
       <div class="truncate pl-14.5 text-base leading-tight tracking-normal text-slate-600">${details.filter(Boolean).join(" · ")}</div></li>`;
   }).join("");
@@ -76,11 +77,12 @@ function side(c, index) {
   const accent = c.key === "men" ? "bg-sky-800" : "bg-emerald-800";
   const stage = { group: "Gruppenphase", knockout: "Finalrunde", finished: "Beendet" }[c.stage];
   const group = c.stage === "group";
-  const matches = (court, next) => currentMatch(byId[next[0]])
-    + matchList(c.matches.filter((m) => (m.phase === "group") === group && m.court === court), next[0], group);
-  const courts = c.courts.map(({ court, next }) => `<div class="flex min-w-0 flex-col gap-3">
+  const matches = (court, next, busy) => currentMatch(c, byId[next[0]], busy)
+    + matchList(c.matches.filter((m) => (m.phase === "group") === group && m.court === court), busy ? "" : next[0], group,
+      c.breaks.filter((b) => b.court === court));
+  const courts = c.courts.map(({ court, next, busy }) => `<div class="flex min-w-0 flex-col gap-3">
     <div class="rounded-xl px-4 py-1.5 text-2xl font-bold text-white ${accent}">Feld ${court}</div>
-    ${matches(court, next)}</div>`).join("");
+    ${matches(court, next, busy)}</div>`).join("");
   const below = group ? table("Gruppe A", c.tables.A) + table("Gruppe B", c.tables.B)
     : c.stage === "knockout" ? `<div class="col-span-2">${table("Untere Gruppe (Platz 7–9)", c.tables.lower)}</div>`
     : ranking(c);

@@ -209,18 +209,18 @@ def show_menu(competitions):
     """Print the next match per court and return {court: (competition, match)}."""
     options = {}
     print("\nNächstes Spiel pro Feld:")
-    for competition in competitions:
-        for court in competition.courts:
-            waiting = competition.court_matches[court]
-            if not waiting:
-                print(f"  {court}) Feld {court}  alle Spiele beendet")
-                continue
-            match = waiting[0]
-            options[str(court)] = (competition, match)
-            teams = f"{match['team1']['name']} gegen {match['team2']['name']}"
-            hint = "" if match["team1"]["id"] and match["team2"]["id"] else "  (wartet auf Teams)"
-            print(f"  {court}) Feld {court}  {match['id']}  {competition.name}, {match['title']}: "
-                  f"{teams}  ca. {match['time']}{hint}")
+    for court in sorted({court for competition in competitions for court in competition.courts}):
+        # A court used by both competitions shows the one that plays there first.
+        waiting = [(c, c.court_matches[court][0]) for c in competitions
+                   if c.court_matches.get(court) and court not in c.busy_courts]
+        if not waiting:
+            print(f"  {court}) Feld {court}  alle Spiele beendet")
+            continue
+        competition, match = options[str(court)] = waiting[0]
+        teams = f"{match['team1']['name']} gegen {match['team2']['name']}"
+        hint = "" if match["team1"]["id"] and match["team2"]["id"] else "  (wartet auf Teams)"
+        print(f"  {court}) Feld {court}  {match['id']}  {competition.name}, {match['title']}: "
+              f"{teams}  ca. {match['time']}{hint}")
     print("[Feldnummer] Ergebnis eintragen   [o] anderes Spiel   [p] veröffentlichen   [q] beenden")
     return options
 

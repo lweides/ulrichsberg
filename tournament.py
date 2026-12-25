@@ -9,6 +9,7 @@ References used in schedule.json:
   "rank A1"     winner of group A, known once all matches of the group are played
   "winner M17"  winner of match M17
   "loser M17"   loser of match M17
+A referee can come from the other competition: "women rank A3", "men loser M18".
 """
 
 import json
@@ -271,12 +272,19 @@ def load(root, key):
 REFERENCE = re.compile(r"(team|rank) ([AB])([1-9]\d*)|(winner|loser) (\S+)")
 
 
+def split_competition(reference):
+    """"women rank A3" -> ("women", "rank A3"), "rank A3" -> (None, "rank A3")."""
+    key, _, rest = str(reference).partition(" ")
+    return (key, rest) if key in COMPETITIONS else (None, reference)
+
+
 class Competition:
     def __init__(self, key, raw):
         self.key = key
         self.name = COMPETITIONS[key]
         self.problems = []
         self.warnings = []
+        self.busy_courts = set()  # shared courts where the other competition plays first
         for check in (self._read_teams, self._read_settings, self._read_schedule,
                       self._read_delays, self._read_lots, self._read_results):
             try:
@@ -347,6 +355,9 @@ class Competition:
             if not (is_int(pause["after_slot"]) and is_int(pause["minutes"]) and pause["minutes"] >= 0
                     and isinstance(pause["name"], str)):
                 self._problem("settings", "Pausen brauchen after_slot, name und minutes.")
+            elif "court" in pause and pause["court"] not in self.courts:
+                self._problem("settings", f'Pause "{pause["name"]}": Feld {pause["court"]} gehört nicht zu '
+                                          f"den Feldern {self.courts}.")
 
     def _read_schedule(self, raw):
         self.matches = {}
@@ -372,6 +383,9 @@ class Competition:
                               f"{self.courts} in settings.json.")
         for mid, match in self.matches.items():
             for side in ("team1", "team2", "referee"):
+                key, _ = split_competition(match[side])
+                if side == "referee" and key and key != self.key:
+                    continue  # checked by link_referees, which knows both competitions
                 if not self._valid_reference(match[side]):
                     self._problem("schedule", f'{mid}: "{match[side]}" ist unbekannt. Erlaubt sind z. B. '
                                   '"team A1", "rank A1", "winner M17", "loser M17".')
@@ -545,7 +559,11 @@ class Competition:
         self._warn()
 
     def _compute_times(self):
-        """Every slot starts when the longest match of the slot before should be over."""
+        """Every slot starts when the longest match of the slot before should be over.
+
+        A break with a "court" is only for that court, which needs a free slot for it.
+        It is shown on the pages but does not move any match.
+        """
         self.slot_start, self.break_times = {}, []
         now = self.start
         for slot in sorted({m["slot"] for m in self.matches.values()}):
@@ -555,8 +573,23 @@ class Competition:
             for pause in self.breaks:
                 if pause["after_slot"] == slot:
                     self.break_times.append({"after_slot": slot, "name": pause["name"],
-                                             "minutes": pause["minutes"], "time": clock(now)})
-                    now += pause["minutes"]
+                                             "minutes": pause["minutes"], "time": clock(now),
+                                             "court": pause.get("court")})
+                    if "court" not in pause:
+                        now += pause["minutes"]
+
+    def planned_start(self, mid):
+        """Minutes since midnight, including the delay of the court."""
+        match = self.matches[mid]
+        return self.slot_start[match["slot"]] + self.delays.get(match["court"], 0)
+
+    def side(self, reference):
+        key, rest = split_competition(reference)
+        if key:  # filled in by link_referees
+            return {"id": None, "name": COMPETITIONS[key], "short": COMPETITIONS[key]}
+        team = self.resolve(rest)
+        name = self.label(rest)
+        return {"id": team, "name": name, "short": self.team_shorts.get(team, name)}
 
     def _view(self, match):
         mid = match["id"]
@@ -565,17 +598,12 @@ class Competition:
         if not result:
             minutes += self.delays.get(match["court"], 0)
 
-        def side(reference):
-            team = self.resolve(reference)
-            name = self.label(reference)
-            return {"id": team, "name": name, "short": self.team_shorts.get(team, name)}
-
         return {
             "id": mid, "phase": match["phase"], "round": match.get("round"),
             "title": self.title(match), "slot": match["slot"], "court": match["court"],
             "time": clock(minutes),
-            "team1": side(match["team1"]), "team2": side(match["team2"]),
-            "referee": side(match["referee"]),
+            "team1": self.side(match["team1"]), "team2": self.side(match["team2"]),
+            "referee": self.side(match["referee"]),
             "played": bool(result),
             "sets": result["sets"] if result else [],
             "winner": result["winner"] if result else None,
@@ -649,6 +677,8 @@ class Competition:
 
         for mid, match in self.matches.items():
             for side in ("team1", "team2", "referee"):
+                if split_competition(match[side])[0]:
+                    continue
                 late = [o for o in self._depends_on(match[side])
                         if self.matches[o]["slot"] >= match["slot"]]
                 if late:
@@ -683,14 +713,17 @@ class Competition:
                 "best_of": rules["best_of"], "points": rules["points"]}
 
     def to_page(self):
-        """Plain data for the pages."""
+        """Plain data for the pages, with only the courts used in the current phase."""
+        group = self.stage == "group"
+        courts = [c for c in sorted(self.courts)
+                  if any(m["court"] == c and (m["phase"] == "group") == group for m in self.view)]
         return {
             "key": self.key, "name": self.name, "stage": self.stage,
             "teams": [{"id": t, "name": n} for t, n in self.team_names.items()],
             "matches": self.view, "tables": self.tables, "ranking": self.ranking,
             "breaks": self.break_times,
-            "courts": [{"court": c, "next": [m["id"] for m in self.court_matches[c][:2]]}
-                       for c in self.courts],
+            "courts": [{"court": c, "next": [m["id"] for m in self.court_matches[c][:2]],
+                        "busy": c in self.busy_courts} for c in courts],
         }
 
 
@@ -707,9 +740,76 @@ def load_all(root):
         except DataError as error:
             problems += error.problems
     if not problems:
-        shared = set(competitions[0].courts) & set(competitions[1].courts)
-        if shared:
-            problems.append(f"settings.json: Feld {sorted(shared)[0]} ist bei Herren und Damen eingetragen.")
+        for competition, other in (competitions, competitions[::-1]):
+            problems += link_referees(competition, other)
+    if not problems:
+        for court in sorted(set(competitions[0].courts) & set(competitions[1].courts)):
+            check_shared_court(competitions, court)
     if problems:
         raise DataError(problems)
     return competitions
+
+
+def link_referees(competition, other):
+    """Fill in the referees that come from the other competition. Returns problems.
+
+    Their ID is "women A3", so that it is never mistaken for a team of this competition.
+    """
+    problems = []
+    for mid, match in competition.matches.items():
+        key, reference = split_competition(match["referee"])
+        if not key:
+            continue
+        if not other._valid_reference(reference):
+            problems.append(f'data/{competition.key}/schedule.json: {mid}: "{match["referee"]}" ist unbekannt.')
+            continue
+        referee = other.side(reference)
+        competition.by_id[mid]["referee"] = {
+            "id": referee["id"] and f"{key} {referee['id']}",
+            "name": f"{referee['name']} ({other.name})", "short": f"{referee['short']} ({other.name[0]})"}
+
+        start = competition.slot_start[match["slot"]]
+        end = start + competition.rules[match["phase"]]["minutes"]
+
+        def warn(text):
+            competition.warnings.append(f"{competition.name}: {text}")
+
+        def overlaps(m, owner):
+            begin = owner.slot_start[m["slot"]]
+            return begin < end and start < begin + owner.rules[m["phase"]]["minutes"]
+
+        late = [o for o in other._depends_on(reference)
+                if other.slot_start[other.matches[o]["slot"]] + other.rules[other.matches[o]["phase"]]["minutes"] > start]
+        if late:
+            warn(f"Das Schiedsgericht von {mid} steht erst nach {', '.join(late)} fest.")
+        who = referee["id"] or reference
+        busy = [m["id"] for m in other.view if overlaps(m, other)
+                and who in [m[s]["id"] or other.matches[m["id"]][s] for s in ("team1", "team2", "referee")]]
+        busy += [m["id"] for m in competition.view if m["id"] > mid and overlaps(m, competition)
+                 and competition.matches[m["id"]]["referee"].startswith(key + " ")
+                 and (other.resolve(split_competition(competition.matches[m["id"]]["referee"])[1])
+                      or split_competition(competition.matches[m["id"]]["referee"])[1]) == who]
+        if busy:
+            warn(f"{referee['name']} ({other.name}) ist gleichzeitig mehrfach eingeteilt: "
+                 f"Schiedsgericht {mid} und {', '.join(busy)}.")
+    return problems
+
+
+def check_shared_court(competitions, court):
+    """Find out who plays first on a court used by both, and warn if the change is too short."""
+    matches = sorted(((c.planned_start(m["id"]), c, m) for c in competitions for m in c.view
+                      if m["court"] == court), key=lambda x: x[0])
+    waiting = [c for _, c, m in matches if not m["played"]]
+    for competition in waiting:
+        if competition is not waiting[0]:
+            competition.busy_courts.add(court)
+    for (start, first, before), (following, second, after) in zip(matches, matches[1:]):
+        if first is second or after["played"]:
+            continue
+        needed = sum(b["minutes"] for b in second.breaks if b.get("court") == court)
+        gap = following - start - first.rules[before["phase"]]["minutes"]
+        if gap < needed or gap < 0:
+            second.warnings.append(
+                f"Feld {court}: Zwischen {before['id']} ({first.name}) und {after['id']} ({second.name}) "
+                + (f"bleiben nur {gap} Minuten, nötig sind {needed}." if gap >= 0
+                   else "ist zu wenig Zeit, die Spiele überschneiden sich."))
