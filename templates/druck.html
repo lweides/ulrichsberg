@@ -17,6 +17,11 @@
   .part-plan .plan td { padding-block: .5mm; }
   .slip { height: 137mm; border: 1px dashed #64748b; padding: 5mm; }
   .box { height: 11mm; border: 1.5px solid #0f172a; }
+  .tally { display: flex; align-items: center; font-size: 9pt; }
+  .tally span { flex: 1; height: 6mm; line-height: 5.6mm; border: 1px solid #94a3b8; margin-left: -1px; text-align: center; }
+  .tally b { width: 26mm; flex: none; font-size: 8pt; }
+  .short { height: 92mm; padding-block: 4mm; }
+  .tally .target { background: #e2e8f0; font-weight: bold; }
   @media print { .screen { display: none; } body { background: white; } }
   @media screen { .sheet { background: white; padding: 9mm; margin-bottom: 8mm; box-sizing: content-box; } }
   body:not([data-part="all"]) .sheet { display: none; }
@@ -102,24 +107,36 @@ function plan(title, group) {
     <p class="pt-2 text-sm">${lunch ? lunch + ". " : ""}Alle Zeiten sind ungefähr. Die Teams bitte rechtzeitig am Feld sein.</p></section>`;
 }
 
+// Numbers to cross off, one row for each team and set, a few more than needed because of the two point lead.
+function tally(sets) {
+  const numbers = Array.from({ length: sets.points + 4 }, (_, i) => i + 1)
+    .map((n) => `<span${n === sets.points ? " class='target'" : ""}>${n}</span>`).join("");
+  const row = (set, team) => `<div class="tally pt-[1mm]"><b>${sets.best_of > 1 ? `Satz ${set} · ` : ""}Team ${team}</b>${numbers}</div>`;
+  return Array.from({ length: sets.best_of }, (_, i) => `<div class="pt-[1mm]">${row(i + 1, 1)}${row(i + 1, 2)}</div>`).join("");
+}
+
 function slip(m) {
-  const sets = page.rules[m.c.key][m.phase];
+  const sets = page.rules[m.c.key][m.phase], short = sets.best_of === 1;
   const name = (t) => t.id ? `<span class="${t.name.length > 28 ? "text-base" : "text-xl"} font-bold">${escapeHtml(t.name)}</span>`
     : `<div class="h-[7mm] border-b border-slate-900"></div><span class="text-xs text-slate-600">${escapeHtml(t.name)}</span>`;
-  const row = (t) => `<div class="flex items-center gap-[3mm] py-[2mm]"><div class="min-w-0 flex-1 leading-tight wrap-anywhere">${name(t)}</div>${"<div class='box w-[12mm] shrink-0'></div>".repeat(sets.best_of)}</div>`;
-  return `<div class="slip flex flex-col"><div class="flex items-baseline justify-between"><b class="text-3xl">${m.id}</b><b class="text-2xl">Feld ${m.court}</b></div>
-    <div class="flex justify-between"><span>${m.c.name} · ${escapeHtml(m.title)}</span><span>ca. ${m.time}</span></div>
-    <div class="mt-[4mm] flex justify-end gap-[3mm] text-center text-xs text-slate-600">${Array.from({ length: sets.best_of }, (_, i) => `<span class="w-[12mm]">Satz ${i + 1}</span>`).join("")}</div>
+  const row = (t) => `<div class="flex items-center gap-[3mm] ${short ? "py-[1mm]" : "py-[2mm]"}"><div class="min-w-0 flex-1 leading-tight wrap-anywhere">${name(t)}</div>${"<div class='box w-[12mm] shrink-0'></div>".repeat(sets.best_of)}</div>`;
+  return `<div class="slip ${short ? "short" : ""} flex flex-col"><div class="flex items-baseline justify-between"><b class="text-3xl">${m.id}</b><b class="text-2xl">Feld ${m.court}</b></div>
+    <div>${m.c.name} · ${escapeHtml(m.title)}</div>
+    ${short ? "" : `<div class="mt-[4mm] flex justify-end gap-[3mm] text-center text-xs text-slate-600">${Array.from({ length: sets.best_of }, (_, i) => `<span class="w-[12mm]">Satz ${i + 1}</span>`).join("")}</div>`}
     ${row(m.team1)}${row(m.team2)}
-    <div class="pt-[1mm] text-xs text-slate-600">${sets.best_of === 1 ? "Ein Satz" : `${Math.ceil(sets.best_of / 2)} Gewinnsätze`} bis ${sets.points}, 2 Punkte Vorsprung</div>
-    <div class="pt-[4mm] leading-tight">Schiedsgericht: ${name(m.referee)}</div>
-    <div class="mt-auto pb-[1mm] font-bold">Sieger:</div><div class="border-b border-slate-900 pt-[4mm]"></div>
-    <div class="flex gap-[5mm] pt-[11mm] text-center text-xs"><span class="flex-1 border-t border-slate-900">Kapitän:in Team 1</span><span class="flex-1 border-t border-slate-900">Kapitän:in Team 2</span></div></div>`;
+    <div class="flex items-end justify-between"><div class="pt-[1mm] text-xs text-slate-600">${short ? "Ein Satz" : `${Math.ceil(sets.best_of / 2)} Gewinnsätze`} bis ${sets.points}, 2 Punkte Vorsprung</div>
+    <div class="flex items-baseline gap-[2mm] pt-[1mm] w-[100mm] leading-tight"><span>Schiedsgericht:</span><div class="min-w-0 flex-1">${name(m.referee)}</div></div></div>
+    ${tally(sets)}
+    <div class="mt-auto flex items-end gap-[2mm] pb-[2mm] font-bold">Sieger:<div class="flex-1 border-b border-slate-900"></div></div></div>`;
 }
 
 const slips = [];
-for (let i = 0; i < all.length; i += 4)
-  slips.push(`<section class="sheet portrait part-slips"><div class="grid grid-cols-2">${all.slice(i, i + 4).map(slip).join("")}</div></section>`);
+// Three slips with one set fit on a page, or two with several sets.
+for (const [perPage, fits] of [[3, (n) => n === 1], [2, (n) => n > 1]]) {
+  const matches = all.filter((m) => fits(page.rules[m.c.key][m.phase].best_of));
+  for (let i = 0; i < matches.length; i += perPage)
+    slips.push(`<section class="sheet portrait part-slips">${matches.slice(i, i + perPage).map(slip).join("")}</section>`);
+}
 document.getElementById("pages").innerHTML = plan("Spielplan Gruppenphase", true) + plan("Spielplan Finalrunde", false) + slips.join("");
 document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => { document.body.dataset.part = b.dataset.show; }));
 document.getElementById("print").addEventListener("click", () => window.print());

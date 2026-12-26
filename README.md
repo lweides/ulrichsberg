@@ -104,7 +104,7 @@ Feld 2 wird zweimal umgebaut: in der Gruppenphase auf Damen (`data/women/setting
 
 In `schedule.json` in der Zeile des Spiels `slot` (Reihenfolge) und `court` (Feld) ändern. Nummer, Paarung und Ergebnis bleiben, die Zeiten werden neu berechnet. Das Schiedsgericht steht in derselben Zeile bei `referee`.
 
-Teams werden so angegeben: `team A1` (Kennung in `teams.json`), `rank A1` (Erster der Gruppe A), `winner M17`, `loser M17`. Beim Schiedsgericht geht auch ein Team aus dem anderen Bewerb, mit `men` oder `women` davor: `women rank A3`, `men loser M18`.
+Teams werden so angegeben: `team A1` (Kennung in `teams.json`), `rank A1` (Erster der Gruppe A), `winner M17`, `loser M17`. Beim Schiedsgericht geht auch ein Team aus dem anderen Bewerb, mit `men` oder `women` davor: `women rank A3`, `men loser M17`.
 
 ### Kürzer spielen bei Zeitnot
 
