@@ -98,6 +98,15 @@ class Input(Project):
         self.assertIn("data/men/delays.json, Zeile 1", output)
         self.assertEqual(self.pushed("data/men/delays.json")["court1"], 15)
 
+    def test_courts_can_be_set_late_or_early(self):
+        output = self.run_input("v", "", "v", "9", "v", "2", "viel", "-10", "v", "1", "+15", "v", "1", "", "q")
+        self.assertIn("Feld 9 gibt es nicht", output)
+        self.assertIn("Bitte eine Zahl eingeben", output)
+        self.assertIn("Feld 2 ist jetzt 10 Minuten vor dem Plan", output)
+        self.assertIn("ca. 09:15 (15 Minuten hinter dem Plan)", output)
+        self.assertEqual(self.pushed("data/men/delays.json"), {"court1": 15, "court2": -10})
+        self.assertEqual(self.pushed("data/women/delays.json"), {"court2": -10, "court3": 0, "court4": 0})
+
     def test_format_change_keeps_played_matches(self):
         path = self.root / "results" / "men" / "group.json"
         path.write_text('{"M02": {"sets": [[20, 9]]}, "M04": {"forfeit": true, "winner": 1}}')

@@ -53,11 +53,11 @@
     <tr><td>Abgebrochen, erstes Team gewinnt</td><td><code>"M03": {"sets": [[12, 9]], "shortened": true, "winner": 1}</code></td></tr>
     <tr><td>Falsch eingetragen</td><td>Punkte bei <code>"sets"</code> ändern, oder die Zeile löschen und neu eingeben</td></tr>
     <tr><td>Gleichstand, Los entscheidet</td><td>In <code>data/men/lots.json</code> (Damen: <code>women</code>) die genauen Teamnamen:<br><code>"A": ["Team X", "Team Y"]</code></td></tr>
-    <tr><td>Feld 1 ist 15 Minuten hinten</td><td>In <code>data/men/delays.json</code> (Damen: <code>women</code>): <code>"court1": 15</code></td></tr>
+    <tr><td>Feld ist später oder früher dran</td><td>Im Script <b>v</b>, dann Feld und Minuten: <code>15</code> = später, <code>-10</code> = früher, <code>0</code> = im Plan</td></tr>
     <tr><td>Anderes Schiedsgericht</td><td>In <code>data/men/schedule.json</code> (Damen: <code>women</code>) beim Spiel: <code>"referee": "team B3"</code></td></tr>
   </table>
   <ul class="list-disc pl-5 pt-3">
-    <li><b>Feld 2</b> nutzen beide: Verspätung in beiden Dateien eintragen. Aufgeholt? Wieder auf 0 setzen.</li>
+    <li><b>Früher fertig?</b> Das nächste Spiel darf gleich beginnen, wenn beide Teams und das Schiedsgericht da sind.</li>
     <li><b>Dateien</b> vor jeder Änderung neu öffnen und danach schließen. Ein altes Fenster überschreibt sonst neue Ergebnisse.</li>
     <li><b>ACHTUNG</b> im Script: Eine Korrektur hat eine schon gespielte Paarung verändert. Zettel vergleichen.</li>
     <li><b>Kein Internet:</b> normal weiterarbeiten. Es wird später hochgeladen.</li>

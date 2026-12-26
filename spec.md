@@ -76,7 +76,8 @@ In the group phase every court has 8 matches. Men and women use the same plan: g
 - **Referees:** every match has a referee team that is not playing in that slot. Men referee only men, women only women. (The data files also allow a team from the other competition.) It is shown as a placeholder until known. Can be overridden in the schedule file. Teams referee directly before their own match as rarely as possible (per competition 3 times in the group phase, 2 times in the final round). In the final round every team referees once or twice, and never after a long wait following its last match.
 - **Times:** a start time and a planned match length per phase. Show times as approximate.
 - **Breaks:** can be scheduled with a name and duration (e.g. after the group phase). Later matches move accordingly. A break with a `court` (the conversion) is only shown and needs a free slot on that court.
-- **Delays:** a small data file with minutes of delay per court, edited by hand on the laptop. It applies to all unplayed matches on that court.
+- **Early start (default):** when a match ends early, the next one on that court may start right away. The times do not follow on their own: being early is entered like a delay, as a negative number.
+- **Delays:** a small data file with minutes per court, positive for late and negative for early, set in the input script or by hand. It applies to all unplayed matches on that court.
 
 ```json
 { "court1": 0, "court2": 15, "court3": 0, "court4": 5 }
@@ -113,7 +114,7 @@ Now playing:
   1) Court 1  M07  Men A     Team 1 vs Team 3
   2) Court 2  M08  Men B     Team 6 vs Team 8
   ...
-[1-4] enter result   [o] other match   [c] correct a result
+[1-4] enter result   [o] other match   [v] court late or early
 [p] publish changes  [q] quit
 ```
 
@@ -125,7 +126,8 @@ Now playing:
 - Offline is not an error: save locally and retry the push later.
 - On start and via "publish changes": rebuild, commit and push hand-edited data files.
 - Show when a court is waiting for teams that are not known yet.
-- After each result, compare the clock with the plan of the next match on that court. If the delay entered is off by 10 minutes or more, say which value belongs in which `delays.json`. Nothing is changed automatically.
+- After each result, compare the clock with the plan of that court, late or early. If the value entered is off by 10 minutes or more, suggest a new one. Nothing is changed automatically.
+- Set how late or early a court is. A court used by both competitions is changed for both.
 - If a correction changes pairings of matches already played, warn clearly.
 - Provide double-click starters (`.bat` for Windows, `.command` for Mac).
 

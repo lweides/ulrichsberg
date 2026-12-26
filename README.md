@@ -42,7 +42,7 @@ Für Herren (`data/men/`) und Damen (`data/women/`) gibt es jeweils eigene Datei
 | `teams.json` | Teamnamen in Gruppe A und B, jeweils mit fester Kennung (`A1`, `B3`). Nur Teamnamen, keine Personen. Optional mit Kurzname, siehe unten. |
 | `settings.json` | Beginn, Felder, Sätze (`best_of`), Punkte und geplante Minuten pro Phase, Pausen |
 | `schedule.json` | Spielplan, eine Zeile pro Spiel |
-| `delays.json` | Verspätung in Minuten pro Feld |
+| `delays.json` | Minuten pro Feld: Verspätung, oder mit Minus früherer Beginn |
 | `lots.json` | Reihenfolge nach einem Losentscheid |
 
 In `data/site.json` steht bei `court_notes` ein Hinweis zu einem Feld, der auf den Seiten daneben erscheint, z. B. `{"4": "andere Halle"}`. Mit `"date": "2027-06-19"` (Tag des Turniers) steht vor diesem Tag bei keinem Spiel „Aktuell“.
@@ -82,13 +82,17 @@ python3 tests/simulate.py ../probe 17
 
 Am Vortag `dist/druck.html` öffnen und drucken (A4). Oben lässt sich auswählen, was gedruckt wird. In den Spielzetteln der Finalrunde sind die Teams noch leer und werden von Hand eingetragen. Oder nach der Gruppenphase neu drucken.
 
-### Verspätung
+### Verspätung und früherer Beginn
 
-Liegt ein Feld mindestens 10 Minuten anders als eingetragen, sagt das Skript nach dem Speichern, welcher Wert in welche Datei gehört. Es ändert nichts selbst.
+Ist ein Spiel früher aus, darf das nächste auf dem Feld gleich beginnen, sobald beide Teams und das Schiedsgericht da sind. Die Zeiten auf den Seiten verschieben sich nicht von selbst. Dazu im Skript `v` eingeben, dann das Feld und die Minuten:
 
-`data/men/delays.json`: `{ "court1": 0, "court2": 15 }`. Gilt für alle noch nicht gespielten Spiele auf dem Feld.
+- `15`: das Feld ist 15 Minuten hinter dem Plan
+- `-10`: das Feld ist 10 Minuten vor dem Plan
+- `0`: wieder im Plan
 
-Feld 2 wird von beiden benutzt: zuerst Herren, nach dem Umbau Damen. Eine Verspätung dort deshalb bei Bedarf in beiden Dateien eintragen. Bleibt zu wenig Zeit für den Umbau, erscheint eine Warnung.
+Der Wert gilt für alle offenen Spiele auf dem Feld, auch nach der Mittagspause, und ersetzt den vorigen. Liegt ein Feld mindestens 10 Minuten anders als eingetragen, schlägt das Skript nach dem Speichern eines Ergebnisses einen Wert vor.
+
+Gespeichert wird in `data/men/delays.json` und `data/women/delays.json`, z. B. `{ "court1": 0, "court2": -10 }`. Bei Feld 2, das beide nutzen, trägt das Skript den Wert in beiden Dateien ein. Bleibt zu wenig Zeit für den Umbau, erscheint eine Warnung.
 
 ### Umbau von Feld 2
 

@@ -4,6 +4,7 @@ Only normal results are entered here. Forfeits, shortened matches and
 corrections are made by editing the files in results/, see README.md.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -14,7 +15,7 @@ from datetime import datetime
 
 from build import ROOT, build, use_utf8
 from tournament import (PHASES, DataError, check_set, is_decided, load_all, parse_result, read_json,
-                        results_path, sets_won, write_results)
+                        results_path, sets_won, write_results, write_text)
 
 GIT_TIMEOUT = 20  # seconds; a slow network must not block result entry for long
 
@@ -171,30 +172,73 @@ def enter_result(competition, match):
         publish(f"{match['id']}: {score}")
         now = datetime.now()
         try:
-            hint = delay_hint(load_all(ROOT), match["court"], now.hour * 60 + now.minute)
+            hint = delay_hint(load_all(ROOT), match, now.hour * 60 + now.minute)
         except DataError:  # already shown by publish
             hint = None
         if hint:
             print(hint)
 
 
-def delay_hint(competitions, court, now):
-    """Compare the clock (minutes since midnight) with the plan of the next match on this court.
+def delay_hint(competitions, match, now):
+    """Compare the clock (minutes since midnight) with the planned end of the match just played.
 
-    Only a hint: delays.json is still changed by hand. More than two hours means that
-    somebody is trying things out, not that the court is late.
+    Only a hint: the value is set with [v] or by hand. A break or free round makes up for a
+    delay, but does not count as being early. More than two hours means that somebody is
+    trying things out.
     """
+    court = match["court"]
     using = [c for c in competitions if c.court_matches.get(court)]
     if not using:
         return None
-    planned = min(c.planned_start(c.court_matches[court][0]["id"]) - c.delays.get(court, 0) for c in using)
-    late = max(0, now - planned)
-    if late > 120 or all(abs(late - max(0, c.delays.get(court, 0))) < 10 for c in using):
+    owner = next(c for c in competitions if match["id"] in c.by_id)
+    ended = now - owner.slot_start[match["slot"]] - owner.rules[match["phase"]]["minutes"]
+    following = min(c.slot_start[c.court_matches[court][0]["slot"]] for c in using)
+    shift = ended if ended < 0 else max(0, now - following)
+    if abs(shift) > 120 or all(abs(shift - c.delays.get(court, 0)) < 10 for c in using):
         return None
-    late = round(late / 5) * 5
-    files = " und ".join(f"data/{c.key}/delays.json" for c in using)
-    state = f"liegt etwa {late} Minuten hinter dem Plan" if late else "ist wieder im Plan"
-    return f'Hinweis: Wenn alle Ergebnisse eingetragen sind: Feld {court} {state}. Bei Bedarf in {files} "court{court}": {late} eintragen, dann [p].'
+    shift = round(shift / 5) * 5
+    return (f"Hinweis: Wenn alle Ergebnisse eingetragen sind: Feld {court} ist {describe_delay(shift)}. "
+            f"Bei Bedarf mit [v] {shift} eintragen.")
+
+
+def describe_delay(minutes):
+    if not minutes:
+        return "im Plan"
+    return f"{abs(minutes)} Minuten {'hinter' if minutes > 0 else 'vor'} dem Plan"
+
+
+def enter_delay(competitions):
+    """Set how late (15) or early (-10) a court is, for all competitions that use it."""
+    courts = sorted({court for c in competitions for court in c.courts})
+    print("\nVerspätung oder Vorsprung, gilt für alle offenen Spiele auf dem Feld:")
+    for court in courts:
+        values = {c.delays.get(court, 0) for c in competitions if court in c.courts}
+        print(f"  {court}) Feld {court}  {' / '.join(describe_delay(v) for v in sorted(values))}")
+    number = ask("Feld (leer = zurück): ")
+    if not number:
+        raise Cancelled
+    if number not in map(str, courts):
+        print(f"Feld {number} gibt es nicht.")
+        return
+    while True:
+        text = ask("  Minuten (15 = später, -10 = früher, 0 = im Plan, leer = zurück): ")
+        if not text:
+            raise Cancelled
+        if re.fullmatch(r"[+-]?\d{1,3}", text):
+            break
+        print("  Bitte eine Zahl eingeben, z. B. 15 oder -10.")
+    minutes = int(text)
+    try:
+        for competition in competitions:
+            if int(number) in competition.courts:
+                path = ROOT / "data" / competition.key / "delays.json"
+                delays = {**read_json(path, ROOT), f"court{number}": minutes}
+                write_text(path, json.dumps(delays) + "\n")
+    except (DataError, OSError) as error:
+        print(f"  Speichern nicht möglich: {error}")
+        return
+    publish(f"Feld {number}: {describe_delay(minutes)}")
+    print(f"Feld {number} ist jetzt {describe_delay(minutes)}.")
 
 
 def save(competition, match, result):
@@ -249,9 +293,12 @@ def show_menu(competitions):
         competition, match = options[str(court)] = waiting[0]
         teams = f"{match['team1']['name']} gegen {match['team2']['name']}"
         hint = "" if match["team1"]["id"] and match["team2"]["id"] else "  (wartet auf Teams)"
+        delay = competition.delays.get(court)
+        shift = f" ({describe_delay(delay)})" if delay else ""
         print(f"  {court}) Feld {court}  {match['id']}  {competition.name}, {match['title']}: "
-              f"{teams}  ca. {match['time']}{hint}")
-    print("[Feldnummer] Ergebnis eintragen   [o] anderes Spiel   [p] veröffentlichen   [q] beenden")
+              f"{teams}  ca. {match['time']}{shift}{hint}")
+    print("[Feldnummer] Ergebnis eintragen   [o] anderes Spiel   [v] Verspätung/Vorsprung   "
+          "[p] veröffentlichen   [q] beenden")
     return options
 
 
@@ -276,10 +323,12 @@ def run():
                 publish("Dateien aktualisiert")
             elif choice == "o":
                 choose_other(competitions)
+            elif choice == "v":
+                enter_delay(competitions)
             elif choice in options:
                 enter_result(*options[choice])
             else:
-                print("Bitte eine Feldnummer mit offenem Spiel, o, p oder q eingeben.")
+                print("Bitte eine Feldnummer mit offenem Spiel, o, v, p oder q eingeben.")
         except Cancelled:
             print("Abgebrochen, nichts gespeichert.")
 

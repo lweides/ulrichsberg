@@ -279,19 +279,34 @@ class Files(unittest.TestCase):
         self.assertEqual(load(self.root, "men").tables["A"]["rows"][0]["place"], 1)
 
     def test_delay_hint(self):
-        def hint(clock, court=1):
+        def hint(clock, mid="M01"):
             hours, minutes = clock.split(":")
-            return delay_hint(load_all(self.root), court, int(hours) * 60 + int(minutes))
+            competitions = load_all(self.root)
+            match = next(c.by_id[mid] for c in competitions if mid in c.by_id)
+            return delay_hint(competitions, match, int(hours) * 60 + int(minutes))
 
-        self.assertIsNone(hint("09:09"))
-        self.assertIn('data/men/delays.json "court1": 15', hint("09:14"))
-        self.assertIsNone(hint("20:00"))
-        self.write("data/men/delays.json", {"court1": 15})
+        self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})  # planned until 09:25
+        for clock in ("09:16", "09:25", "09:34", "20:00"):
+            self.assertIsNone(hint(clock), clock)
+        self.assertIn("15 Minuten hinter dem Plan. Bei Bedarf mit [v] 15 ", hint("09:39"))
+        self.assertIn("10 Minuten vor dem Plan. Bei Bedarf mit [v] -10 ", hint("09:14"))
+        self.write("data/men/delays.json", {"court1": -10})
         self.assertIsNone(hint("09:14"))
-        self.assertIn('"court1": 0', hint("08:50"))
-        self.assertIn("data/men/delays.json und data/women/delays.json", hint("09:20", 2))
-        self.write("data/men/delays.json", {"court2": 20})
-        self.assertIn("data/women/delays.json", hint("09:20", 2))
+        self.assertIn("im Plan. Bei Bedarf mit [v] 0 ", hint("09:25"))
+
+    def test_lunch_makes_up_for_a_delay_but_is_not_an_early_finish(self):
+        play(self.root, "men", 16)
+        men = load(self.root, "men")
+        last = [m for m in men.view if m["court"] == 1 and m["phase"] == "group"][-1]
+        for clock, expected in ((12 * 60 + 20, None), (12 * 60 + 45, None), (12 * 60 + 5, "vor dem Plan")):
+            hint = delay_hint(load_all(self.root), last, clock)
+            self.assertIn(expected, hint) if expected else self.assertIsNone(hint)
+
+    def test_a_court_can_be_early(self):
+        self.write("data/men/delays.json", {"court1": -10, "court2": 0})
+        self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
+        men = load(self.root, "men")
+        self.assertEqual([men.by_id[x]["time"] for x in ("M01", "M03", "M04")], ["09:00", "09:15", "09:25"])
 
     def test_file_broken_during_entry_does_not_stop_the_script(self):
         def answer(prompt):

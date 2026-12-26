@@ -3,8 +3,8 @@
   "courts": [2, 3, 4],
   "phases": {
     "group":    { "best_of": 1, "points": 20, "minutes": 25 },
-    "lower":    { "best_of": 3, "points": 15, "minutes": 40 },
-    "knockout": { "best_of": 3, "points": 15, "minutes": 40 }
+    "lower":    { "best_of": 3, "points": 15, "minutes": 45 },
+    "knockout": { "best_of": 3, "points": 15, "minutes": 45 }
   },
   "breaks": [
     { "after_slot": 9, "name": "Mittagspause", "minutes": 30 },
