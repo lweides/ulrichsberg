@@ -135,16 +135,17 @@ All pages are built from the same data and show "last updated". Detailed layout 
 
 ### `monitor.html` (one on-site desktop monitor)
 
-- Overview of the current phase, men and women side by side. Each side follows its own phase.
-- Large: current match on all four courts, with referee and approximate time.
+- Three views: group phase, final round, final ranking, with men and women side by side. Without a choice, each side follows its own phase.
+- Buttons at the top select a view for both sides. It stays through reloads until the phase it shows becomes the current one or the button is clicked again.
+- Large (only in the current phase): current match on all four courts, with referee and approximate time.
 - Below it, every match of the current phase on that court with time, score and referee (current match highlighted). In the final round, knockout and lower matches are in the same list.
 - Only four font sizes; the smallest is for the referees in the match list.
-- Smaller: standings of the groups; in the final round the knockout bracket and the lower group. At the end the final ranking is at the top.
+- Smaller: standings of the groups; in the final round the knockout bracket and the lower group. The final ranking view shows the ranking, the bracket and the lower group.
 - A match is "Als Nächstes" instead of "Aktuell" before the first match of a phase should start.
 - No page header and no QR code (the code is printed); only a small "last updated" time.
 - Long team names can have an optional short name in `teams.json` (`{"name": ..., "short": ...}`), used where space is tight (match list, bracket, printed schedule).
 - Runs from the local file, full screen, 16:9, scales with window size (resolution unknown).
-- No scrolling or clicking; reloads itself about every 15 seconds.
+- No scrolling, and no clicking needed; reloads itself about every 15 seconds.
 
 ### `index.html` (mobile)
 

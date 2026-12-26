@@ -71,7 +71,7 @@ python3 tests/simulate.py ../probe 17
 ## Am Turniertag
 
 1. `start-windows.bat` oder `start-mac.command` doppelklicken und das Fenster offen lassen. Blockiert der Mac den ersten Start, ihn unter *Systemeinstellungen → Datenschutz & Sicherheit* erlauben.
-2. `dist/monitor.html` am Monitor im Browser öffnen, Vollbild mit F11 (Mac: Ctrl+Cmd+F). Die Seite lädt sich alle 15 Sekunden neu.
+2. `dist/monitor.html` am Monitor im Browser öffnen, Vollbild mit F11 (Mac: Ctrl+Cmd+F). Die Seite lädt sich alle 15 Sekunden neu und zeigt immer die laufende Phase. Mit den Knöpfen oben lässt sich eine andere ansehen, z. B. die Tabellen der Gruppenphase. Ein zweiter Klick auf denselben Knopf führt zurück zur laufenden Phase.
 3. Nach jedem Spiel die Feldnummer eingeben, dann das Ergebnis Satz für Satz, z. B. `20:15`. Leere Eingabe bricht ab.
 
 **Ohne Internet** geht alles weiter: Ergebnisse werden lokal gespeichert, der Monitor bleibt aktuell. Hochgeladen wird beim nächsten Speichern, beim nächsten Start oder mit `p`.

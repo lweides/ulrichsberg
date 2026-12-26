@@ -66,34 +66,59 @@ function table(title, data) {
 
 function ranking(c) {
   const items = c.ranking.map((r) => `<li class="truncate"><span class="inline-block w-10 tabular-nums">${r.place}.</span><span class="font-semibold">${r.id ? escapeHtml(r.name) : "offen"}</span></li>`).join("");
-  return `<div class="rounded-xl bg-white p-5"><div class="pb-2 text-2xl font-bold">Endstand</div><ol class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-1 text-2xl">${items}</ol></div>`;
+  return `<div class="rounded-xl bg-white p-5"><ol class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-1 text-2xl">${items}</ol></div>`;
+}
+
+const PHASES = { group: "Gruppenphase", knockout: "Finalrunde", finished: "Endstand" };
+// The chosen phase is kept in the address, so it survives the reload. Without one, each side follows its own phase.
+let chosen = Object.keys(PHASES).find((key) => "#" + key === location.hash);
+const isCurrent = (key) => page.competitions.every((c) => c.stage === key);
+
+function tabs() {
+  const pressed = (key) => chosen ? key === chosen : page.competitions.some((c) => c.stage === key);
+  return `<div id="phases" class="flex shrink-0 gap-1">${Object.entries(PHASES).map(([key, name]) =>
+    `<button data-phase="${key}" aria-pressed="${pressed(key)}" class="cursor-pointer rounded-lg px-3 py-1 text-xl leading-none ${pressed(key) ? "bg-slate-700 text-white" : "bg-white text-slate-700"}">${name}</button>`).join("")}</div>`;
 }
 
 function side(c, index) {
-  const byId = Object.fromEntries(c.matches.map((m) => [m.id, m]));
+  const phase = chosen || c.stage;
+  const group = phase === "group";
   const accent = c.key === "men" ? "bg-sky-800" : "bg-emerald-800";
-  const stage = { group: "Gruppenphase", knockout: "Finalrunde", finished: "Beendet" }[c.stage];
-  const group = c.stage === "group", finished = c.stage === "finished";
-  const matches = (court, next, busy) => (finished ? "" : currentMatch(c, byId[next[0]], busy))
-    + matchList(c.matches.filter((m) => (m.phase === "group") === group && m.court === court), busy ? "" : next[0], group,
-      c.breaks.filter((b) => b.court === court));
-  const courts = c.courts.map(({ court, next, busy }) => `<div class="flex min-w-0 flex-col gap-3">
-    <div class="rounded-xl px-4 py-1.5 text-2xl font-bold text-white ${accent}">Feld ${court}${courtNote(court)}</div>
-    ${matches(court, next, busy)}</div>`).join("");
+  const matches = c.matches.filter((m) => (m.phase === "group") === group);
+  const court = (number) => {
+    const { next, busy } = phase === c.stage && c.courts.find((x) => x.court === number) || { next: [] };
+    return `<div class="flex min-w-0 flex-col gap-3">
+      <div class="rounded-xl px-4 py-1.5 text-2xl font-bold text-white ${accent}">Feld ${number}${courtNote(number)}</div>
+      ${phase === c.stage ? currentMatch(c, c.matches.find((m) => m.id === next[0]), busy) : ""}
+      ${matchList(matches.filter((m) => m.court === number), busy ? "" : next[0], group, c.breaks.filter((b) => b.court === number))}</div>`;
+  };
+  const courts = [...new Set(matches.map((m) => m.court))].sort().map(court).join("");
   const below = group ? table("Gruppe A", c.tables.A) + table("Gruppe B", c.tables.B)
     : `<div class="col-span-2 rounded-xl bg-white px-4 py-3 text-xl">${bracket(c)}</div><div class="col-span-2">${table("Untere Gruppe (Platz 7–9)", c.tables.lower)}</div>`;
   return `<section class="flex min-w-0 flex-col gap-4">
-    <div class="flex items-baseline justify-between gap-4">
-      <h2 class="text-2xl font-bold">${escapeHtml(c.name)} <span class="font-normal text-slate-600">${stage}</span></h2>
-      ${index === page.competitions.length - 1 ? `<span class="shrink-0 text-xl leading-none text-slate-600">Aktualisiert: ${formatClock(page.updated)}</span>` : ""}
+    <div class="flex items-center justify-between gap-4">
+      <h2 class="truncate text-2xl font-bold">${escapeHtml(c.name)} <span class="font-normal text-slate-600">${PHASES[phase]}</span></h2>
+      ${index === 0 ? tabs() : `<span class="shrink-0 text-xl leading-none text-slate-600">Aktualisiert: ${formatClock(page.updated)}</span>`}
     </div>
-    ${finished ? ranking(c) : ""}
-    <div class="grid grid-cols-2 gap-4">${courts}</div>
-    <div class="grid grid-cols-2 items-start gap-x-4 gap-y-3">${finished ? "" : below}</div></section>`;
+    ${phase === "finished" ? ranking(c) : `<div class="grid grid-cols-2 gap-4">${courts}</div>`}
+    <div class="grid grid-cols-2 items-start gap-x-4 gap-y-3">${below}</div></section>`;
 }
 
-document.getElementById("app").innerHTML = `
-  <div class="grid grid-cols-2 gap-6">${page.competitions.map(side).join("")}</div>`;
+function render() {
+  if (isCurrent(chosen)) chosen = undefined;
+  history.replaceState(null, "", chosen ? "#" + chosen : location.pathname);
+  document.getElementById("app").innerHTML = `
+    <div class="grid grid-cols-2 gap-6">${page.competitions.map(side).join("")}</div>`;
+}
+
+// Clicking the chosen phase again goes back to following the tournament.
+document.getElementById("app").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  chosen = button.dataset.phase === chosen ? undefined : button.dataset.phase;
+  render();
+});
+render();
 setTimeout(() => location.reload(), 15000);
 </script>
 </body>
