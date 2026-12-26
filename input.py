@@ -8,7 +8,9 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
+from datetime import datetime
 
 from build import ROOT, build, use_utf8
 from tournament import (PHASES, DataError, check_set, is_decided, load_all, parse_result, read_json,
@@ -30,15 +32,17 @@ def ask(prompt):
 def git(*arguments):
     """Run git and return (success, output). Never waits for a password."""
     environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    try:
-        done = subprocess.run(["git", *arguments], cwd=ROOT, env=environment, timeout=GIT_TIMEOUT,
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace")
-    except FileNotFoundError:
-        return False, "Git ist nicht installiert."
-    except subprocess.TimeoutExpired:
-        return False, "Zeitüberschreitung."
-    return done.returncode == 0, (done.stdout + done.stderr).strip()
+    # A file instead of a pipe: on Windows a hanging child of git would keep a pipe open past the timeout.
+    with tempfile.TemporaryFile() as output:
+        try:
+            done = subprocess.run(["git", *arguments], cwd=ROOT, env=environment, timeout=GIT_TIMEOUT,
+                                  stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+        except FileNotFoundError:
+            return False, "Git ist nicht installiert."
+        except subprocess.TimeoutExpired:
+            return False, "Zeitüberschreitung."
+        output.seek(0)
+        return done.returncode == 0, output.read().decode("utf-8", errors="replace").strip()
 
 
 def commit_and_push(message):
@@ -165,6 +169,32 @@ def enter_result(competition, match):
 
     if save(competition, match, {"sets": sets, **competition.record(match["id"])}):
         publish(f"{match['id']}: {score}")
+        now = datetime.now()
+        try:
+            hint = delay_hint(load_all(ROOT), match["court"], now.hour * 60 + now.minute)
+        except DataError:  # already shown by publish
+            hint = None
+        if hint:
+            print(hint)
+
+
+def delay_hint(competitions, court, now):
+    """Compare the clock (minutes since midnight) with the plan of the next match on this court.
+
+    Only a hint: delays.json is still changed by hand. More than two hours means that
+    somebody is trying things out, not that the court is late.
+    """
+    using = [c for c in competitions if c.court_matches.get(court)]
+    if not using:
+        return None
+    planned = min(c.planned_start(c.court_matches[court][0]["id"]) - c.delays.get(court, 0) for c in using)
+    late = max(0, now - planned)
+    if late > 120 or all(abs(late - max(0, c.delays.get(court, 0))) < 10 for c in using):
+        return None
+    late = round(late / 5) * 5
+    files = " und ".join(f"data/{c.key}/delays.json" for c in using)
+    state = f"liegt etwa {late} Minuten hinter dem Plan" if late else "ist wieder im Plan"
+    return f'Hinweis: Wenn alle Ergebnisse eingetragen sind: Feld {court} {state}. Bei Bedarf in {files} "court{court}": {late} eintragen, dann [p].'
 
 
 def save(competition, match, result):

@@ -4,6 +4,7 @@ Spielplan, Ergebnisse und Anzeige für ein eintägiges Turnier mit 9 Herren- und
 
 - `dist/monitor.html`: Anzeige für den Monitor in der Halle
 - `dist/index.html`: Seite für das Handy, auch über GitHub Pages erreichbar
+- `dist/druck.html`: zum Ausdrucken: Spielplan, ein Spielzettel pro Spiel, Spickzettel für die Turnierleitung, Aushang mit QR-Code
 
 Alle Dateien werden **nur auf dem Turnier-Laptop** geändert, nie auf GitHub.
 
@@ -30,7 +31,7 @@ Alle Dateien werden **nur auf dem Turnier-Laptop** geändert, nie auf GitHub.
    - Mac: am einfachsten GitHub CLI von <https://cli.github.com> installieren, vorher einmal `gh auth login` ausführen und die Frage nach der Git-Anmeldung mit Ja beantworten.
 
    Das Skript fragt nie nach einem Passwort. Dieser erste Push muss deshalb einmal von Hand klappen.
-7. **QR-Code** zur Adresse der Seite (`https://NAME.github.io/REPOSITORY/`) ausdrucken und aufhängen. Für dieses Repository liegt er fertig in `assets/qr.svg`; bei einer anderen Adresse einen neuen erzeugen.
+7. **QR-Code** zur Adresse der Seite (`https://NAME.github.io/REPOSITORY/`) ausdrucken und aufhängen. Für dieses Repository liegt er fertig in `assets/qr.svg`; bei einer anderen Adresse einen neuen erzeugen und diese Datei ersetzen. Der Aushang in `dist/druck.html` verwendet sie.
 
 ## Vor dem Turnier
 
@@ -44,7 +45,11 @@ Für Herren (`data/men/`) und Damen (`data/women/`) gibt es jeweils eigene Datei
 | `delays.json` | Verspätung in Minuten pro Feld |
 | `lots.json` | Reihenfolge nach einem Losentscheid |
 
-Passt ein langer Teamname nicht in die Spielliste am Monitor (dort steht dann „…“), statt des Namens einen Kurznamen dazuschreiben. Er wird nur in dieser Liste verwendet, sonst überall der volle Name:
+In `data/site.json` steht bei `court_notes` ein Hinweis zu einem Feld, der auf den Seiten daneben erscheint, z. B. `{"4": "andere Halle"}`. Mit `"date": "2027-06-19"` (Tag des Turniers) steht vor diesem Tag bei keinem Spiel „Aktuell“.
+
+Alles in `data/` und `results/` wird öffentlich hochgeladen. Dort keine anderen Dateien ablegen, z. B. Kontaktlisten.
+
+Passt ein langer Teamname nicht in die Spielliste am Monitor (dort steht dann „…“), statt des Namens einen Kurznamen dazuschreiben. Er wird überall verwendet, wo wenig Platz ist (Spielliste am Monitor, Turnierbaum, gedruckter Spielplan), sonst der volle Name:
 
 ```json
 "A": {
@@ -73,7 +78,13 @@ python3 tests/simulate.py ../probe 17
 
 **Nach Änderungen von Hand** im Skript `p` eingeben. Fehlerhafte Dateien werden gemeldet und nicht veröffentlicht.
 
+### Ausdrucken
+
+Am Vortag `dist/druck.html` öffnen und drucken (A4). Oben lässt sich auswählen, was gedruckt wird. In den Spielzetteln der Finalrunde sind die Teams noch leer und werden von Hand eingetragen. Oder nach der Gruppenphase neu drucken.
+
 ### Verspätung
+
+Liegt ein Feld mindestens 10 Minuten anders als eingetragen, sagt das Skript nach dem Speichern, welcher Wert in welche Datei gehört. Es ändert nichts selbst.
 
 `data/men/delays.json`: `{ "court1": 0, "court2": 15 }`. Gilt für alle noch nicht gespielten Spiele auf dem Feld.
 
@@ -94,6 +105,8 @@ Teams werden so angegeben: `team A1` (Kennung in `teams.json`), `rank A1` (Erste
 In `settings.json` bei der Phase `points` oder `best_of` ändern, dann `p` eingeben. Das gilt für alle noch offenen Spiele. Schon eingetragene Ergebnisse behalten ihre Regeln. Ergebnisse von Hand vorher mit `p` übernehmen.
 
 ### Ergebnis korrigieren, Wertung, Abbruch
+
+Dateien vor jeder Änderung neu öffnen und danach schließen: Ein altes Fenster überschreibt sonst Ergebnisse, die inzwischen eingetragen wurden.
 
 Diese Fälle werden direkt in den Dateien eingetragen: `results/men/` oder `results/women/`, je nach Phase `group.json`, `lower.json` oder `knockout.json`. Pro Spiel eine Zeile, zwischen den Zeilen ein Komma:
 

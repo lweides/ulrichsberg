@@ -443,6 +443,9 @@ class Competition:
     def _read_lots(self, raw):
         by_name = {name: tid for tid, name in self.team_names.items()}
         self.lots = {}
+        for table in raw["lots"]:
+            if table not in ("A", "B", "lower"):
+                self._problem("lots", f'"{table}" ist unbekannt. Erlaubt: "A", "B", "lower".')
         for table in ("A", "B", "lower"):
             names = raw["lots"].get(table, [])
             for name in names:
@@ -623,7 +626,7 @@ class Competition:
         rows, place = [], 1
         for tier in tiers:
             for team in tier:
-                rows.append({"place": place, "id": team, "name": self.team_names[team],
+                rows.append({"place": place if played else None, "id": team, "name": self.team_names[team],
                              **numbers[team], "tied": complete and len(tier) > 1})
             place += len(tier)
         return {"complete": complete, "rows": rows}
@@ -641,6 +644,22 @@ class Competition:
         for index in range(len(self._lower_references())):
             ranking.append((FIRST_LOWER_PLACE + index, self._team_at("lower", index + 1)))
         return [{"place": p, "id": t, "name": self.team_names.get(t)} for p, t in ranking]
+
+    def _outlook(self):
+        """What each place of a group leads to: the first match, and matches to referee."""
+        def short(match):
+            return {k: match[k] for k in ("title", "time", "court")}
+
+        outlook = {}
+        for group, teams in self.groups.items():
+            outlook[group] = []
+            for place in range(1, len(teams) + 1):
+                reference = f"rank {group}{place}"
+                plays, referees = ([m for m in self.view if reference in [self.matches[m["id"]][s] for s in sides]]
+                                   for sides in (("team1", "team2"), ("referee",)))
+                outlook[group].append({"place": place, "match": short(plays[0]) if plays else None,
+                                       "referee": [short(m) for m in referees]})
+        return outlook
 
     # Warnings
 
@@ -721,7 +740,7 @@ class Competition:
             "key": self.key, "name": self.name, "stage": self.stage,
             "teams": [{"id": t, "name": n} for t, n in self.team_names.items()],
             "matches": self.view, "tables": self.tables, "ranking": self.ranking,
-            "breaks": self.break_times,
+            "breaks": self.break_times, "outlook": self._outlook(),
             "courts": [{"court": c, "next": [m["id"] for m in self.court_matches[c][:2]],
                         "busy": c in self.busy_courts} for c in courts],
         }

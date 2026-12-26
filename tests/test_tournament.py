@@ -4,11 +4,15 @@ import tempfile
 import unittest
 from itertools import combinations
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import input as entry  # noqa: E402
+from build import build  # noqa: E402
+from input import delay_hint  # noqa: E402
 from simulate import copy_project, play, use_sample_data  # noqa: E402
 from tournament import (DataError, check_match, check_set, load, load_all, parse_result,  # noqa: E402
                         rank_teams, results_path)
@@ -85,6 +89,8 @@ class RealSchedule(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "copy"
             copy_project(root)
+            for key in ("men", "women"):  # delays of the day say nothing about the plan
+                (root / "data" / key / "delays.json").write_text("{}")
             for competition in load_all(root):
                 self.assertEqual(competition.warnings, [])
                 for group, teams in competition.groups.items():
@@ -262,6 +268,51 @@ class Files(unittest.TestCase):
             self.write("results/men/group.json", {"M01": {"sets": sets, "shortened": True, "winner": winner}})
             self.assertEqual(len(load(self.root, "men").warnings), expected, (winner, sets))
 
+    def test_outlook_tells_what_each_place_leads_to(self):
+        first, last = (load(self.root, "men").to_page()["outlook"]["A"][n] for n in (0, 3))
+        self.assertEqual((first["place"], first["match"]["title"]), (1, "Halbfinale 1"))
+        self.assertEqual((last["place"], last["match"]["title"]), (4, "Untere Gruppe"))
+
+    def test_no_places_before_the_first_match(self):
+        self.assertEqual([r["place"] for r in load(self.root, "men").tables["A"]["rows"]], [None] * 4)
+        self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
+        self.assertEqual(load(self.root, "men").tables["A"]["rows"][0]["place"], 1)
+
+    def test_delay_hint(self):
+        def hint(clock, court=1):
+            hours, minutes = clock.split(":")
+            return delay_hint(load_all(self.root), court, int(hours) * 60 + int(minutes))
+
+        self.assertIsNone(hint("09:09"))
+        self.assertIn('data/men/delays.json "court1": 15', hint("09:14"))
+        self.assertIsNone(hint("20:00"))
+        self.write("data/men/delays.json", {"court1": 15})
+        self.assertIsNone(hint("09:14"))
+        self.assertIn('"court1": 0', hint("08:50"))
+        self.assertIn("data/men/delays.json und data/women/delays.json", hint("09:20", 2))
+        self.write("data/men/delays.json", {"court2": 20})
+        self.assertIn("data/women/delays.json", hint("09:20", 2))
+
+    def test_file_broken_during_entry_does_not_stop_the_script(self):
+        def answer(prompt):
+            if "Speichern" not in prompt:
+                return "20:15"
+            self.write("data/men/delays.json", '{"court1": 20 "court2": 0}')
+            return "j"
+
+        men = load(self.root, "men")
+        with mock.patch.multiple(entry, ROOT=self.root, ask=answer, publish=mock.DEFAULT), mock.patch("builtins.print"):
+            entry.enter_result(men, men.by_id["M01"])
+        self.assertIn("M01", self.read("results/men/group.json"))
+
+    def test_site_settings_are_checked(self):
+        for wrong in ({"court_notes": {"Feld 4": "x"}}, {"date": "19.6.2027"}, {"date": 5}):
+            self.write("data/site.json", {"title": "x", **wrong})
+            with self.subTest(wrong), self.assertRaisesRegex(DataError, next(iter(wrong))):
+                build(self.root)
+        self.write("data/site.json", {"title": "x", "date": "2027-06-19", "court_notes": {"4": "y"}})
+        self.assertEqual(build(self.root), [])
+
     def test_short_names(self):
         teams = self.read("data/men/teams.json")
         teams["A"]["A1"] = {"name": "Ein sehr langer Name", "short": "Kurz"}
@@ -295,6 +346,7 @@ class Files(unittest.TestCase):
             ("data/men/settings.json", {**json.loads((self.root / "data/men/settings.json").read_text()),
                                         "breaks": [{"after_slot": 1, "name": "x", "minutes": 5, "court": 4}]},
              "Feld 4"),
+            ("data/men/lots.json", {"a": []}, '"a" ist unbekannt'),
         ]
         for path, content, expected in cases:
             with self.subTest(path=path, expected=expected):

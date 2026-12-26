@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏐%3C/text%3E%3C/svg%3E">
 <title>Volleyballturnier: Monitor</title>
 <style>/*CSS*/</style>
 <style>
@@ -22,7 +23,7 @@ const page = readPage(document.getElementById("data").textContent);
 function currentMatch(c, m, busy) {
   if (!m) return `<div class="flex h-38 items-center justify-center rounded-xl bg-white text-2xl text-slate-500">${courtDone(c)}</div>`;
   return `<div class="flex h-38 flex-col justify-between rounded-xl bg-white px-4 py-3">
-    <div class="flex justify-between text-xl leading-tight text-slate-600"><span class="truncate">${matchState(m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+    <div class="flex justify-between text-xl leading-tight text-slate-600"><span class="truncate">${matchState(c, m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
     <div class="text-3xl font-bold leading-tight">
       <div class="truncate">${teamName(m.team1)}</div>
       <div class="truncate">${teamName(m.team2)}</div>
@@ -38,10 +39,6 @@ function matchScore(m) {
   return `${a}:${b}`;
 }
 
-// Short names from teams.json and abbreviated placeholders, so that both teams fit on one line.
-const shortName = (team) => team.id ? escapeHtml(team.short)
-  : teamName(team).replace("Viertelfinale", "VF").replace("Halbfinale", "HF").replace("Verlierer", "Verl.").replace("Spiel um ", "");
-
 // All matches of one court in the current phase. The rows share the fixed height, so extra matches still fit.
 function matchList(matches, currentId, group, breaks) {
   const rows = matches.map((m, i) => {
@@ -53,7 +50,7 @@ function matchList(matches, currentId, group, breaks) {
       <div class="flex gap-1.5"><span class="w-13 shrink-0 tabular-nums text-slate-600">${m.time}</span>${side(m.team1, 1)}<span class="shrink-0">–</span>${side(m.team2, 2)}<span class="ml-auto shrink-0 font-bold tabular-nums">${matchScore(m)}</span></div>
       <div class="truncate pl-14.5 text-base leading-tight tracking-normal text-slate-600">${details.filter(Boolean).join(" · ")}</div></li>`;
   }).join("");
-  return `<ol class="flex ${group ? "h-[33rem]" : "h-[26rem]"} flex-col rounded-xl bg-white p-2 text-xl leading-[1.1] tracking-tight">${rows}</ol>`;
+  return `<ol class="flex ${group ? "h-[33rem]" : "h-[23.5rem]"} flex-col rounded-xl bg-white p-2 text-xl leading-[1.1] tracking-tight">${rows}</ol>`;
 }
 
 function table(title, data) {
@@ -69,30 +66,30 @@ function table(title, data) {
 
 function ranking(c) {
   const items = c.ranking.map((r) => `<li class="truncate"><span class="inline-block w-10 tabular-nums">${r.place}.</span><span class="font-semibold">${r.id ? escapeHtml(r.name) : "offen"}</span></li>`).join("");
-  return `<div class="col-span-2 rounded-xl bg-white p-5"><div class="pb-2 text-2xl font-bold">Endstand</div><ol class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-1 text-2xl">${items}</ol></div>`;
+  return `<div class="rounded-xl bg-white p-5"><div class="pb-2 text-2xl font-bold">Endstand</div><ol class="grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-6 gap-y-1 text-2xl">${items}</ol></div>`;
 }
 
 function side(c, index) {
   const byId = Object.fromEntries(c.matches.map((m) => [m.id, m]));
   const accent = c.key === "men" ? "bg-sky-800" : "bg-emerald-800";
   const stage = { group: "Gruppenphase", knockout: "Finalrunde", finished: "Beendet" }[c.stage];
-  const group = c.stage === "group";
-  const matches = (court, next, busy) => currentMatch(c, byId[next[0]], busy)
+  const group = c.stage === "group", finished = c.stage === "finished";
+  const matches = (court, next, busy) => (finished ? "" : currentMatch(c, byId[next[0]], busy))
     + matchList(c.matches.filter((m) => (m.phase === "group") === group && m.court === court), busy ? "" : next[0], group,
       c.breaks.filter((b) => b.court === court));
   const courts = c.courts.map(({ court, next, busy }) => `<div class="flex min-w-0 flex-col gap-3">
-    <div class="rounded-xl px-4 py-1.5 text-2xl font-bold text-white ${accent}">Feld ${court}</div>
+    <div class="rounded-xl px-4 py-1.5 text-2xl font-bold text-white ${accent}">Feld ${court}${courtNote(court)}</div>
     ${matches(court, next, busy)}</div>`).join("");
   const below = group ? table("Gruppe A", c.tables.A) + table("Gruppe B", c.tables.B)
-    : c.stage === "knockout" ? `<div class="col-span-2">${table("Untere Gruppe (Platz 7–9)", c.tables.lower)}</div>`
-    : ranking(c);
+    : `<div class="col-span-2 rounded-xl bg-white px-4 py-3 text-xl">${bracket(c)}</div><div class="col-span-2">${table("Untere Gruppe (Platz 7–9)", c.tables.lower)}</div>`;
   return `<section class="flex min-w-0 flex-col gap-4">
     <div class="flex items-baseline justify-between gap-4">
       <h2 class="text-2xl font-bold">${escapeHtml(c.name)} <span class="font-normal text-slate-600">${stage}</span></h2>
       ${index === page.competitions.length - 1 ? `<span class="shrink-0 text-xl leading-none text-slate-600">Aktualisiert: ${formatClock(page.updated)}</span>` : ""}
     </div>
+    ${finished ? ranking(c) : ""}
     <div class="grid grid-cols-2 gap-4">${courts}</div>
-    <div class="grid grid-cols-2 items-start gap-4">${below}</div></section>`;
+    <div class="grid grid-cols-2 items-start gap-x-4 gap-y-3">${finished ? "" : below}</div></section>`;
 }
 
 document.getElementById("app").innerHTML = `

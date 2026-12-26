@@ -1,4 +1,5 @@
 @import "tailwindcss" source(none);
 @source "./monitor.html";
 @source "./index.html";
+@source "./druck.html";
 @source "./common.js";

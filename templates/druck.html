@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyballturnier: Druck</title>
+<style>/*CSS*/</style>
+<style>
+  /* Paper sizes need real units and page breaks, so this page has its own few rules. */
+  @page { size: A4 landscape; margin: 9mm; }
+  @page portrait { size: A4 portrait; margin: 9mm; }
+  .sheet { break-after: page; width: 277mm; margin: 0 auto; }
+  .portrait { page: portrait; width: 190mm; }
+  .plan, .slip { overflow-wrap: anywhere; hyphens: auto; }
+  .plan code { hyphens: none; }
+  .plan td, .plan th { border: 1px solid #64748b; padding: 1.2mm 2mm; vertical-align: top; }
+  .slip { height: 137mm; border: 1px dashed #64748b; padding: 5mm; }
+  .box { height: 11mm; border: 1.5px solid #0f172a; }
+  @media print { .screen { display: none; } body { background: white; } }
+  @media screen { .sheet { background: white; padding: 9mm; margin-bottom: 8mm; box-sizing: content-box; } }
+  body:not([data-part="all"]) .sheet { display: none; }
+  body[data-part="plan"] .part-plan, body[data-part="slips"] .part-slips,
+  body[data-part="desk"] .part-desk, body[data-part="qr"] .part-qr { display: block; }
+</style>
+</head>
+<body data-part="all" class="bg-slate-200 text-slate-900">
+<div class="screen mx-auto flex max-w-4xl flex-wrap items-center gap-2 p-4">
+  <button data-show="all" class="rounded-lg bg-white px-3 py-2 font-bold">Alles</button>
+  <button data-show="plan" class="rounded-lg bg-white px-3 py-2 font-bold">Spielplan</button>
+  <button data-show="slips" class="rounded-lg bg-white px-3 py-2 font-bold">Spielzettel</button>
+  <button data-show="desk" class="rounded-lg bg-white px-3 py-2 font-bold">Turnierleitung</button>
+  <button data-show="qr" class="rounded-lg bg-white px-3 py-2 font-bold">QR-Code</button>
+  <button id="print" class="rounded-lg bg-slate-700 px-3 py-2 font-bold text-white">Drucken</button>
+</div>
+<div id="pages"></div>
+
+<section class="sheet portrait part-desk leading-snug">
+  <h1 class="text-2xl font-bold">Spickzettel für die Turnierleitung</h1>
+  <h2 class="pt-4 text-lg font-bold">Vor dem ersten Spiel</h2>
+  <ul class="list-disc pl-5">
+    <li>Laptop am Strom, Ruhezustand und automatische Updates aus.</li>
+    <li>Script starten: Es muss „Veröffentlicht“ melden. Danach die Seite am Handy prüfen.</li>
+    <li>Wer bringt die Zettel aus der Halle mit Feld 4? Wer baut Feld 2 um?</li>
+    <li>Bei der Begrüßung: Reihung bei Gleichstand, Wartezeit bei Verspätung, Pfeifen bis zum letzten Einsatz, Spielzettel sofort abgeben, Zeiten sind ungefähr.</li>
+  </ul>
+  <h2 class="pt-4 text-lg font-bold">Nach jedem Spiel</h2>
+  <p>Zettel prüfen, Feldnummer eingeben, Sätze eingeben, Sieger laut vorlesen, dann speichern. Zettel aufheben.</p>
+  <h2 class="pt-4 text-lg font-bold">Sonderfälle: Datei ändern, speichern, im Script <b>p</b> eingeben</h2>
+  <p>Ergebnisse stehen in <code>results/men/</code> und <code>results/women/</code>: <code>group.json</code> (Gruppenphase), <code>lower.json</code> (untere Gruppe), <code>knockout.json</code> (Viertelfinale bis Finale). Eine Zeile pro Spiel, dazwischen ein Komma, nach der letzten keines.</p>
+  <table class="plan mt-2 w-full border-collapse text-sm">
+    <tr><th class="w-[52mm] text-left">Fall</th><th class="text-left">Zeile (Nummer anpassen)</th></tr>
+    <tr><td>Nicht angetreten, zweites Team gewinnt</td><td><code>"M02": {"forfeit": true, "winner": 2}</code></td></tr>
+    <tr><td>Abgebrochen, erstes Team gewinnt</td><td><code>"M03": {"sets": [[12, 9]], "shortened": true, "winner": 1}</code></td></tr>
+    <tr><td>Falsch eingetragen</td><td>Punkte bei <code>"sets"</code> ändern, oder die Zeile löschen und neu eingeben</td></tr>
+    <tr><td>Gleichstand, Los entscheidet</td><td>In <code>data/men/lots.json</code> (Damen: <code>women</code>) die genauen Teamnamen:<br><code>"A": ["Team X", "Team Y"]</code></td></tr>
+    <tr><td>Feld 1 ist 15 Minuten hinten</td><td>In <code>data/men/delays.json</code> (Damen: <code>women</code>): <code>"court1": 15</code></td></tr>
+    <tr><td>Anderes Schiedsgericht</td><td>In <code>data/men/schedule.json</code> (Damen: <code>women</code>) beim Spiel: <code>"referee": "team B3"</code></td></tr>
+  </table>
+  <ul class="list-disc pl-5 pt-3">
+    <li><b>Feld 2</b> nutzen beide: Verspätung in beiden Dateien eintragen. Aufgeholt? Wieder auf 0 setzen.</li>
+    <li><b>Dateien</b> vor jeder Änderung neu öffnen und danach schließen. Ein altes Fenster überschreibt sonst neue Ergebnisse.</li>
+    <li><b>ACHTUNG</b> im Script: Eine Korrektur hat eine schon gespielte Paarung verändert. Zettel vergleichen.</li>
+    <li><b>Kein Internet:</b> normal weiterarbeiten. Es wird später hochgeladen.</li>
+    <li><b>Laptop fällt aus:</b> mit diesem Ausdruck und den Zetteln weiterspielen, später nachtragen.</li>
+  </ul>
+</section>
+
+<section class="sheet portrait part-qr text-center">
+  <h1 class="pt-10 text-6xl font-bold">Spielplan &amp; Ergebnisse</h1>
+  <div class="mx-auto w-[150mm] py-8"><!--QR--></div>
+  <p class="text-3xl">Wann und wo spielt oder pfeift mein Team?</p>
+  <p class="pt-4 text-xl text-slate-600">Code scannen und oben das eigene Team auswählen</p>
+</section>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*COMMON*/
+const page = readPage(document.getElementById("data").textContent);
+const all = page.competitions.flatMap((c) => c.matches.map((m) => ({ ...m, c })))
+  .sort((a, b) => a.time.localeCompare(b.time) || a.court - b.court);
+
+function plan(title, group) {
+  const matches = all.filter((m) => (m.phase === "group") === group);
+  const courts = [...new Set(matches.map((m) => m.court))].sort();
+  // Breaks of one court are shown in its column, breaks for everyone as a row.
+  const breaks = page.competitions.flatMap((c) => c.breaks)
+    .filter((b, i, list) => list.findIndex((x) => x.time === b.time && x.court === b.court) === i);
+  const times = [...new Set([...matches.map((m) => m.time), ...breaks.filter((b) => b.court && !group).map((b) => b.time)])].sort();
+  const cell = (time, court) => {
+    const pause = breaks.find((b) => b.court === court && b.time === time && !group);
+    return matches.filter((m) => m.time === time && m.court === court).map((m) => `<div class="flex justify-between text-xs text-slate-600"><span>${m.c.name} · ${escapeHtml(m.title)}</span><span>${m.id}</span></div>
+      <div class="font-bold">${shortName(m.team1)} – ${shortName(m.team2)}</div><div class="text-xs">Schiedsgericht: ${shortName(m.referee)}</div>`).join("")
+      || (pause ? `${escapeHtml(pause.name)} (${pause.minutes}&nbsp;Min.)` : "");
+  };
+  const rows = times.map((t) => `<tr><td class="tabular-nums font-bold">${t}</td>${courts.map((k) => `<td>${cell(t, k)}</td>`).join("")}</tr>`).join("");
+  const lunch = breaks.filter((b) => !b.court).map((b) => `${escapeHtml(b.name)} ca. ${b.time} (${b.minutes}&nbsp;Min.)`).join(", ");
+  return `<section class="sheet part-plan"><h1 class="pb-2 text-2xl font-bold">${title}</h1>
+    <table class="plan w-full table-fixed border-collapse text-sm leading-tight"><tr class="text-left"><th class="w-[16mm]">ca.</th>${courts.map((k) => `<th>Feld ${k}${courtNote(k)}</th>`).join("")}</tr>${rows}</table>
+    <p class="pt-2 text-sm">${lunch ? lunch + ". " : ""}Alle Zeiten sind ungefähr. Die Teams bitte rechtzeitig am Feld sein.</p></section>`;
+}
+
+function slip(m) {
+  const sets = page.rules[m.c.key][m.phase];
+  const name = (t) => t.id ? `<span class="${t.name.length > 28 ? "text-base" : "text-xl"} font-bold">${escapeHtml(t.name)}</span>`
+    : `<div class="h-[7mm] border-b border-slate-900"></div><span class="text-xs text-slate-600">${escapeHtml(t.name)}</span>`;
+  const row = (t) => `<div class="flex items-center gap-[3mm] py-[2mm]"><div class="min-w-0 flex-1 leading-tight wrap-anywhere">${name(t)}</div>${"<div class='box w-[12mm] shrink-0'></div>".repeat(sets.best_of)}</div>`;
+  return `<div class="slip flex flex-col"><div class="flex items-baseline justify-between"><b class="text-3xl">${m.id}</b><b class="text-2xl">Feld ${m.court}</b></div>
+    <div class="flex justify-between"><span>${m.c.name} · ${escapeHtml(m.title)}</span><span>ca. ${m.time}</span></div>
+    <div class="mt-[4mm] flex justify-end gap-[3mm] text-center text-xs text-slate-600">${Array.from({ length: sets.best_of }, (_, i) => `<span class="w-[12mm]">Satz ${i + 1}</span>`).join("")}</div>
+    ${row(m.team1)}${row(m.team2)}
+    <div class="pt-[1mm] text-xs text-slate-600">${sets.best_of === 1 ? "Ein Satz" : `${Math.ceil(sets.best_of / 2)} Gewinnsätze`} bis ${sets.points}, 2 Punkte Vorsprung</div>
+    <div class="pt-[4mm] leading-tight">Schiedsgericht: ${name(m.referee)}</div>
+    <div class="mt-auto pb-[1mm] font-bold">Sieger:</div><div class="border-b border-slate-900 pt-[4mm]"></div>
+    <div class="flex gap-[5mm] pt-[11mm] text-center text-xs"><span class="flex-1 border-t border-slate-900">Kapitän:in Team 1</span><span class="flex-1 border-t border-slate-900">Kapitän:in Team 2</span></div></div>`;
+}
+
+const slips = [];
+for (let i = 0; i < all.length; i += 4)
+  slips.push(`<section class="sheet portrait part-slips"><div class="grid grid-cols-2">${all.slice(i, i + 4).map(slip).join("")}</div></section>`);
+document.getElementById("pages").innerHTML = plan("Spielplan Gruppenphase", true) + plan("Spielplan Finalrunde", false) + slips.join("");
+document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => { document.body.dataset.part = b.dataset.show; }));
+document.getElementById("print").addEventListener("click", () => window.print());
+</script>
+</body>
+</html>

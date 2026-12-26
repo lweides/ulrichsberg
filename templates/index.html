@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Spielplan, Ergebnisse und Tabellen">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏐%3C/text%3E%3C/svg%3E">
 <title>Volleyballturnier</title>
 <style>/*CSS*/</style>
 </head>
@@ -10,7 +12,10 @@
 <main class="mx-auto max-w-xl p-3 pb-12">
   <div id="tabs" class="grid grid-cols-2 gap-2"></div>
   <div id="phases" class="mt-2 flex rounded-xl bg-white p-1"></div>
-  <select id="team" aria-label="Mein Team" class="mt-2 block w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base"></select>
+  <div class="relative mt-2">
+    <select id="team" aria-label="Mein Team" class="block w-full appearance-none rounded-xl border border-slate-300 bg-white p-2.5 pr-10 text-base"></select>
+    <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -mt-1 size-2.5 -translate-y-1/2 rotate-45 border-r-2 border-b-2 border-slate-600"></span>
+  </div>
   <div id="content" class="flex flex-col gap-3 pt-3"></div>
   <p id="updated" class="pt-4 text-center text-sm text-slate-600"></p>
 </main>
@@ -18,6 +23,8 @@
 <script>
 /*COMMON*/
 let page = readPage(document.getElementById("data").textContent);
+
+let offline = false;
 
 // The selected competition and team survive a reload; without storage they last until then.
 const store = {
@@ -35,11 +42,11 @@ const heading = (text) => `<h2 class="pt-2 text-lg font-bold leading-tight">${te
 
 function currentMatch(c, { court, next, busy }) {
   const m = c.matches.find((x) => x.id === next[0]);
-  const body = m ? `<div class="flex justify-between gap-3 text-sm text-slate-600"><span>${matchState(m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+  const body = m ? `<div class="flex justify-between gap-3 text-sm text-slate-600"><span>${matchState(c, m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
     <div class="break-words py-1 text-lg font-bold leading-snug"><div>${teamName(m.team1)}</div><div>${teamName(m.team2)}</div></div>
     <div class="break-words text-sm text-slate-600">Schiedsgericht: ${teamName(m.referee)}</div>`
     : `<div class="text-slate-500">${courtDone(c)}</div>`;
-  return `<div class="overflow-hidden rounded-xl bg-white"><div class="px-3 py-1 font-bold ${accent(c)}">Feld ${court}</div><div class="px-3 py-2">${body}</div></div>`;
+  return `<div class="overflow-hidden rounded-xl bg-white"><div class="px-3 py-1 font-bold ${accent(c)}">Feld ${court}${courtNote(court)}</div><div class="px-3 py-2">${body}</div></div>`;
 }
 
 // Matches of the other competition where this team is the referee. Their referee ID is "women A3".
@@ -73,7 +80,7 @@ function matchList(c, phase, team) {
   for (const m of shown) {
     while (breaks.length && breaks[0].after_slot < m.slot) {
       const b = breaks.shift();
-      rows += `<li class="flex gap-3 border-t border-slate-200 bg-slate-200 px-3 py-2 first:border-t-0"><span class="w-12 shrink-0 tabular-nums text-slate-600">${b.time}</span><span>${b.court ? `Feld ${b.court}: ` : ""}${escapeHtml(b.name)} (${b.minutes} Min.)</span></li>`;
+      rows += `<li class="flex gap-3 border-t border-slate-200 bg-slate-200 px-3 py-2 first:border-t-0"><span class="w-12 shrink-0 tabular-nums text-slate-600">${b.time}</span><span>${b.court ? `Feld ${b.court}: ` : ""}${escapeHtml(b.name)} (${b.minutes}&nbsp;Min.)</span></li>`;
     }
     rows += matchRow(m, team, current.includes(m.id));
   }
@@ -87,19 +94,30 @@ function table(title, data, team) {
   return `<div class="rounded-xl bg-white px-3 py-2"><table class="w-full leading-snug"><thead><tr class="text-right text-sm text-slate-600"><th colspan="2" class="pb-1 text-left text-base font-bold text-slate-900">${title}</th><th class="pb-1 pl-2 font-normal">S:N</th><th class="pb-1 pl-2 font-normal">Bälle</th><th class="pb-1 pl-2 font-normal">Diff.</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+// During the group phase: what each place leads to, so that a team can plan its afternoon.
+function outlook(c, team) {
+  const at = (m) => `ca.&nbsp;${m.time}, Feld&nbsp;${m.court}`;
+  return `<div class="pt-3 text-sm text-slate-600">So geht es nach der Gruppenphase weiter</div><ul class="text-sm">${c.outlook[team[0]].map((o) => `<li class="flex gap-2 border-t border-slate-200 py-1 first:border-t-0"><span class="w-14 shrink-0 font-bold">${o.place}.&nbsp;Platz</span><span class="min-w-0">${o.match
+    ? `${escapeHtml(o.match.title)}, ${at(o.match)}` : ""}${o.referee.map((m) => `<span class="block text-slate-600">Schiedsgericht ${at(m)}</span>`).join("")}</span></li>`).join("")}</ul>`;
+}
+
 function teamBox(c, team) {
   const open = c.matches.filter((m) => !m.played);
   const play = open.find((m) => m.team1.id === team || m.team2.id === team);
   const referee = [...open, ...refereeElsewhere(c, team).filter((m) => !m.played)].sort(byTime).find((m) => m.referee.id === team);
   const line = (label, m, text) => `<div class="pt-2"><div class="text-sm text-slate-600">${label}</div>${m
-    ? `<div class="text-lg font-bold leading-snug">ca. ${m.time}, Feld ${m.court}</div><div class="break-words">${text(m)}</div>`
+    ? `<div class="text-lg font-bold leading-snug">ca. ${m.time}, Feld ${m.court}${courtNote(m.court)}</div><div class="break-words">${text(m)}</div>`
     : `<div>Derzeit nichts eingeteilt</div>`}</div>`;
+  const title = (m) => `<span class="text-slate-600"> · ${escapeHtml(m.title)}</span>`;
+  // Only for matches of this competition: the other one has its own list of courts.
+  const running = (m) => m && c.courts.some((x) => !x.busy && x.next[0] === m.id) && matchState(c, m) === "Aktuell";
   const place = c.ranking.find((r) => r.id === team);
   return `<div class="overflow-hidden rounded-xl bg-white"><div class="break-words px-3 py-1 font-bold ${accent(c)}">${escapeHtml(c.teams.find((t) => t.id === team).name)}</div><div class="px-3 pb-2">
     ${place ? `<div class="pt-2 text-lg font-bold">Endstand: Platz ${place.place}</div>` : ""}
-    ${open.length ? line("Nächstes Spiel", play, (m) => "gegen " + teamName(m.team1.id === team ? m.team2 : m.team1))
-      + line("Nächstes Schiedsgericht", referee, (m) => teamName(m.team1) + " gegen " + teamName(m.team2))
-      + `<p class="pt-2 text-sm text-slate-600">Weitere Einsätze können sich aus den Ergebnissen ergeben.</p>` : ""}</div></div>`;
+    ${open.length ? line(running(play) ? "Jetzt: Spiel" : "Nächstes Spiel", play, (m) => "gegen " + teamName(m.team1.id === team ? m.team2 : m.team1) + title(m))
+      + line(running(referee) ? "Jetzt: Schiedsgericht" : "Nächstes Schiedsgericht", referee, (m) => teamName(m.team1) + " gegen " + teamName(m.team2) + title(m))
+      + (c.stage === "group" ? outlook(c, team)
+        : `<p class="pt-2 text-sm text-slate-600">Weitere Einsätze können sich aus den Ergebnissen ergeben.</p>`) : ""}</div></div>`;
 }
 
 function ranking(c, team) {
@@ -112,7 +130,7 @@ function render() {
   const team = chosen[c.key];
   const phase = chosenPhase[c.key] || c.stage;
   document.title = page.title;
-  document.getElementById("updated").textContent = `Alle Zeiten sind ungefähr. Aktualisiert: ${formatClock(page.updated)}`;
+  document.getElementById("updated").textContent = `${offline ? "Keine Verbindung, vielleicht nicht aktuell. " : "Alle Zeiten sind ungefähr. "}Aktualisiert: ${formatClock(page.updated)}`;
   document.getElementById("tabs").innerHTML = page.competitions.map((x) =>
     `<button data-tab="${x.key}" aria-pressed="${x === c}" class="rounded-xl p-2.5 text-lg font-bold leading-tight ${x === c ? accent(x) : "bg-white text-slate-700"}">${escapeHtml(x.name)}</button>`).join("");
   document.getElementById("phases").innerHTML = PHASES.map(([key, name]) =>
@@ -125,8 +143,9 @@ function render() {
 
   const top = team ? teamBox(c, team) : phase === c.stage && phase !== "finished" ? c.courts.map((x) => currentMatch(c, x)).join("") : "";
   const tables = phase === "group" ? table("Gruppe A", c.tables.A, team) + table("Gruppe B", c.tables.B, team)
-    : table("Untere Gruppe (Platz 7–9)", c.tables.lower, team);
-  document.getElementById("content").innerHTML = top + (phase === "finished"
+    : table(`Untere Gruppe <span class="whitespace-nowrap">(Platz 7–9)</span>`, c.tables.lower, team);
+  const tree = phase === "knockout" ? `<div class="rounded-xl bg-white px-3 py-2 text-sm">${bracket(c, team)}</div>` : "";
+  document.getElementById("content").innerHTML = top + tree + (phase === "finished"
     ? ranking(c, team)
     : tables + heading("Spiele") + matchList(c, phase, team));
 }
@@ -157,11 +176,13 @@ async function refresh() {
   if (location.protocol === "file:") return location.reload();
   try {
     const response = await fetch(location.pathname, { cache: "no-store" });
-    if (!response.ok) return;
+    if (!response.ok) throw new Error(response.status);
+    offline = false;
     const html = new DOMParser().parseFromString(await response.text(), "text/html");
     const next = readPage(html.getElementById("data").textContent);
-    if (next.updated > page.updated) { page = next; render(); }
-  } catch {}
+    if (next.updated > page.updated) page = next;
+  } catch { offline = true; }
+  render(); // also without new data: "Als Nächstes" depends on the clock
 }
 setInterval(refresh, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

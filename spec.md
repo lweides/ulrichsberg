@@ -125,12 +125,13 @@ Now playing:
 - Offline is not an error: save locally and retry the push later.
 - On start and via "publish changes": rebuild, commit and push hand-edited data files.
 - Show when a court is waiting for teams that are not known yet.
+- After each result, compare the clock with the plan of the next match on that court. If the delay entered is off by 10 minutes or more, say which value belongs in which `delays.json`. Nothing is changed automatically.
 - If a correction changes pairings of matches already played, warn clearly.
 - Provide double-click starters (`.bat` for Windows, `.command` for Mac).
 
 ## 6. Pages
 
-Both pages are built from the same data and show "last updated". Detailed layout will be worked out later, so start plain.
+All pages are built from the same data and show "last updated". Detailed layout will be worked out later, so start plain.
 
 ### `monitor.html` (one on-site desktop monitor)
 
@@ -138,9 +139,10 @@ Both pages are built from the same data and show "last updated". Detailed layout
 - Large: current match on all four courts, with referee and approximate time.
 - Below it, every match of the current phase on that court with time, score and referee (current match highlighted). In the final round, knockout and lower matches are in the same list.
 - Only four font sizes; the smallest is for the referees in the match list.
-- Smaller: standings of the groups, the lower group or the final ranking.
+- Smaller: standings of the groups; in the final round the knockout bracket and the lower group. At the end the final ranking is at the top.
+- A match is "Als Nächstes" instead of "Aktuell" before the first match of a phase should start.
 - No page header and no QR code (the code is printed); only a small "last updated" time.
-- Long team names can have an optional short name in `teams.json` (`{"name": ..., "short": ...}`), used only in the match list.
+- Long team names can have an optional short name in `teams.json` (`{"name": ..., "short": ...}`), used where space is tight (match list, bracket, printed schedule).
 - Runs from the local file, full screen, 16:9, scales with window size (resolution unknown).
 - No scrolling or clicking; reloads itself about every 15 seconds.
 
@@ -149,8 +151,14 @@ Both pages are built from the same data and show "last updated". Detailed layout
 - Same look as the monitor. Tabs for men and women, below them tabs for the phases: group phase, final round, final ranking.
 - The current phase is selected when the page opens and is followed until the visitor picks another one.
 - Each phase shows the current match per court (only in the current phase), its standings and all its matches in order of time, with court, score and referee.
-- Team filter: when and where do I play or referee next?
+- The final round also shows the knockout bracket.
+- Team filter: when and where do I play or referee next? During the group phase also: what does each place lead to, and when?
+- Without a connection the page keeps the last state and says so.
 - Auto-refresh that keeps the selected tab and filter.
+
+### `druck.html` (paper)
+
+- A4: schedule, one score slip per match, a help sheet for the desk, a poster with the QR code. Each can be printed on its own.
 
 The printed QR code points to the fixed GitHub Pages URL.
 
