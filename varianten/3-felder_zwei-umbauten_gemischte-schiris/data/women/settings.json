@@ -8,6 +8,6 @@
   },
   "breaks": [
     { "after_slot": 11, "name": "Pause", "minutes": 15 },
-    { "after_slot": 5, "name": "Umbau auf Damenfeld", "minutes": 25, "court": 2 }
+    { "after_slot": 5, "name": "Umbau auf Damenfeld", "minutes": 10, "court": 2 }
   ]
 }

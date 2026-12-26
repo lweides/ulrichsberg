@@ -7,6 +7,7 @@
     "knockout": { "best_of": 3, "points": 15, "minutes": 45 }
   },
   "breaks": [
-    { "after_slot": 8, "name": "Mittagspause", "minutes": 30 }
+    { "after_slot": 11, "name": "Pause", "minutes": 15 },
+    { "after_slot": 14, "name": "Umbau auf Herrenfeld", "minutes": 10, "court": 2 }
   ]
 }

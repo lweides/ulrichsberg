@@ -278,6 +278,18 @@ class Files(unittest.TestCase):
         self.write("results/men/group.json", {"M01": {"sets": [[20, 10]]}})
         self.assertEqual(load(self.root, "men").tables["A"]["rows"][0]["place"], 1)
 
+    def test_conversion_makes_up_for_a_delay(self):
+        planned = load(self.root, "women").break_times
+        self.assertEqual([b["time"] for b in planned], ["12:20", "14:50"])
+        # 40 minutes are free and 30 are needed, so 10 minutes are made up.
+        for delay, conversion, after in ((20, "15:10", "15:40"), (5, "14:55", "15:30"), (-10, "14:40", "15:20")):
+            for key in ("men", "women"):
+                self.write(f"data/{key}/delays.json", {"court2": delay})
+            men, women = load_all(self.root)
+            self.assertEqual([b["time"] for b in women.to_page()["breaks"]], ["12:20", conversion])
+            self.assertEqual(next(m for m in women.view if m["court"] == 2)["time"], after)
+            self.assertEqual(men.warnings + women.warnings, [])
+
     def test_delay_hint(self):
         def hint(clock, mid="M01"):
             hours, minutes = clock.split(":")

@@ -1,6 +1,6 @@
 # Volleyballturnier
 
-Spielplan, Ergebnisse und Anzeige für ein eintägiges Turnier mit 9 Herren- und 9 Damenteams auf 4 Feldern.
+Spielplan, Ergebnisse und Anzeige für ein eintägiges Turnier mit 9 Herren- und 9 Damenteams auf 3 Feldern.
 
 - `dist/monitor.html`: Anzeige für den Monitor in der Halle
 - `dist/index.html`: Seite für das Handy, auch über GitHub Pages erreichbar
@@ -45,7 +45,7 @@ Für Herren (`data/men/`) und Damen (`data/women/`) gibt es jeweils eigene Datei
 | `delays.json` | Minuten pro Feld: Verspätung, oder mit Minus früherer Beginn |
 | `lots.json` | Reihenfolge nach einem Losentscheid |
 
-In `data/site.json` steht bei `court_notes` ein Hinweis zu einem Feld, der auf den Seiten daneben erscheint, z. B. `{"4": "andere Halle"}`. Mit `"date": "2027-06-19"` (Tag des Turniers) steht vor diesem Tag bei keinem Spiel „Aktuell“.
+In `data/site.json` steht bei `court_notes` ein Hinweis zu einem Feld, der auf den Seiten daneben erscheint, z. B. `{"3": "andere Halle"}`. Mit `"date": "2027-06-19"` (Tag des Turniers) steht vor diesem Tag bei keinem Spiel „Aktuell“.
 
 Alles in `data/` und `results/` wird öffentlich hochgeladen. Dort keine anderen Dateien ablegen, z. B. Kontaktlisten.
 
@@ -94,9 +94,11 @@ Der Wert gilt für alle offenen Spiele auf dem Feld, auch nach der Mittagspause,
 
 Gespeichert wird in `data/men/delays.json` und `data/women/delays.json`, z. B. `{ "court1": 0, "court2": -10 }`. Bei Feld 2, das beide nutzen, trägt das Skript den Wert in beiden Dateien ein. Bleibt zu wenig Zeit für den Umbau, erscheint eine Warnung.
 
+Ist ein Feld später oder früher dran, steht das auf den Seiten bei allen kommenden Spielen, z. B. „5 Min. später“.
+
 ### Umbau von Feld 2
 
-Der Umbau steht in `data/women/settings.json` bei `breaks`, mit `"court": 2`. So eine Pause wird nur angezeigt und verschiebt keine Spiele. Im Spielplan muss dafür auf diesem Feld eine Runde frei sein.
+Feld 2 wird zweimal umgebaut: in der Gruppenphase auf Damen (`data/women/settings.json`) und in der Finalrunde zurück auf Herren (`data/men/settings.json`). Der Umbau steht dort bei `breaks`, mit `"court": 2`. Er dauert höchstens 10 Minuten. Der Rest der freien Runde holt Verspätung auf: Bei 20 Minuten Verspätung in der Gruppenphase beginnen die Spiele nach dem Umbau nur 5 Minuten später. Sobald das letzte Spiel vor dem Umbau eingetragen ist, trägt das Skript den Rest als neuen Wert ein. (Wird dieses Ergebnis von Hand in die Datei geschrieben, den Wert mit `v` selbst anpassen.) So eine Pause wird nur angezeigt und verschiebt keine Spiele. Im Spielplan muss dafür auf diesem Feld eine Runde frei sein.
 
 ### Spiel verschieben
 

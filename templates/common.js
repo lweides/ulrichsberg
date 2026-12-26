@@ -13,7 +13,14 @@ const clockNow = () => new Date().toLocaleTimeString("de-AT", { hour: "2-digit",
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" }); // 2027-06-19
 const notStarted = (c, m) => (page.date && today() < page.date || clockNow() < m.time)
   && !c.matches.some((x) => x.played && x.court === m.court && (x.phase === "group") === (m.phase === "group"));
+// The other competition had the court before this match, and it is not yet time to start.
+function converting(c, m) {
+  const before = page.competitions.flatMap((x) => x.matches.filter((o) => o.court === m.court && o.planned < m.planned)
+    .map((o) => ({ c: x, planned: o.planned }))).sort((a, b) => b.planned - a.planned)[0];
+  return !!before && before.c !== c && notStarted(c, m);
+}
 function matchState(c, m, busy) {
+  if (converting(c, m)) return "Nach dem Umbau";
   if (busy) return c.breaks.some((b) => b.court === m.court) ? "Nach dem Umbau" : "Später";
   if (!(m.team1.id && m.team2.id)) return "Wartet";
   return notStarted(c, m) ? "Als Nächstes" : "Aktuell";
@@ -22,6 +29,8 @@ function matchState(c, m, busy) {
 const shortName = (team) => team.id ? escapeHtml(team.short)
   : teamName(team).replace("Viertelfinale", "VF").replace("Halbfinale", "HF").replace("Verlierer", "Verl.").replace("Spiel um Platz", "Spiel Pl.");
 const courtNote = (court) => page.court_notes[court] ? ` <span class="font-normal">(${escapeHtml(page.court_notes[court])})</span>` : "";
+// How far a match to come is off the plan. The one being played needs no note.
+const delayNote = (m, playing) => playing || m.played || !m.delay ? "" : `${Math.abs(m.delay)} Min. ${m.delay > 0 ? "später" : "früher"}`;
 const matchNote = (m) => m.forfeit ? "Wertung (nicht angetreten)" : m.shortened ? "Spiel verkürzt" : "";
 const setScores = (m) => m.sets.map(([a, b]) => `${a}:${b}`).join(", ");
 const setsWon = (m) => [m.sets.filter(([a, b]) => a > b).length, m.sets.filter(([a, b]) => b > a).length];

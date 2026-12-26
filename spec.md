@@ -16,7 +16,7 @@ Website and script texts are in **German**. Code and file names are in English.
 ## 2. Tournament
 
 - 18 teams: 9 men's and 9 women's. Both competitions use the same format and logic.
-- 4 courts. Group phase: men on 1 and 2, women on 3 and 4. Court 4 is in another building and closes after the group phase. In the final round the men start on courts 1 and 2 and the women on court 3; court 2 is then converted for the women (20-30 minutes).
+- 3 courts. Men on court 1, women on court 3. Court 2 starts with the men, is converted for the women during the group phase and back for the men during the final round (25 and 45 minutes available, at most 10 needed; the rest makes up for a delay).
 - Two groups per competition: A (4 teams) and B (5 teams).
 - Group winners go straight to the semifinals.
 - 2nd and 3rd go to the quarterfinals: QF1 = A2 vs B3, QF2 = B2 vs A3.
@@ -50,34 +50,34 @@ No configuration needed, but keep the order in one small function that is easy t
 
 ## 3. Schedule
 
-26 matches per competition in 15 slots:
+26 matches per competition in 18 slots. Court 2 changes twice:
 
 | Slot | Men court 1 | Court 2 | Women court 3 |
 |---|---|---|---|
-| 1-8 | Group phase | Group phase (men) | Group phase (also on court 4) |
-| 9 | QF1 | Men: lower group 1 | QF1 |
-| 10 | QF2 | Men: lower group 2 | QF2 |
-| 11 | SF2 | Men: lower group 3 | Lower group 1 |
-| 12 | SF1 | Conversion for the women | SF2 |
-| 13 | 5th place | Women: SF1 | Lower group 2 |
-| 14 | 3rd place | Women: 5th place | Lower group 3 |
-| 15 | Final | Women: 3rd place | Final |
+| 1-5 | Group phase | Men: group phase | Group phase |
+| 6 | Group phase | Conversion for the women | Group phase |
+| 7-11 | Group phase | Women: group phase | Group phase |
+| 12 | QF2 | Women: QF2 | QF1 |
+| 13 | Lower group | Women: SF1 | Lower group |
+| 14 | QF1 | Women: SF2 | 5th place |
+| 15 | SF1 | Conversion for the men | Lower group |
+| 16 | SF2 | Men: lower group | 3rd place |
+| 17 | 3rd place | Men: 5th place | Lower group |
+| 18 | Final | Men: lower group | Final |
 
-The final round is decided. For the group phase, 8 or 9 rounds is still open: both plans are in `varianten/`, and `data/` has the one with 8 rounds for now. With 9 rounds everything after the group phase is one slot (25 minutes) later.
+Other plans (3 courts with separate referees, 4 courts with 8 or 9 group rounds) are kept in `varianten/`.
 
-In the group phase every court has 8 matches. Men and women use the same plan: group A and two matches of B (slots 1 and 8) on court 1 (women: 3), the rest of B on court 2 (women: 4).
-
-- All courts finish the group phase at the same time, and all three remaining courts finish the final round at the same time.
+- Both group phases end at the same time, and so do both final rounds. There is a 15 minute break in between.
 - No team may be needed on another court (playing or refereeing) in the very next slot, so that a delay on one court does not spread to the others.
 - A court may be used by both competitions. The pages and the input script then show who plays there first, and the build warns if there is less time between them than the conversion needs.
 - Avoid back-to-back matches in the group phase where possible.
 - Stable match IDs (e.g. M01-M26, W01-W26) and team IDs (A1, B3). Schedule and results refer only to these. Unknown teams are placeholders ("2nd Group A", "Winner QF1") resolved by the build.
 - Matches can be moved between courts or reordered by editing the data files. IDs stay the same. No CLI support is needed for reordering. The build warns if a team plays or referees twice at the same time.
-- **Referees:** every match has a referee team that is not playing in that slot. Men referee only men, women only women. (The data files also allow a team from the other competition.) It is shown as a placeholder until known. Can be overridden in the schedule file. Teams referee directly before their own match as rarely as possible (per competition 3 times in the group phase, 2 times in the final round). In the final round every team referees once or twice, and never after a long wait following its last match.
+- **Referees:** every match has a referee team that is not playing in that slot. Men may referee women and the other way round. It is shown as a placeholder until known. Can be overridden in the schedule file. No team referees directly before its own match or twice in a row. In the final round every team referees once or twice, and never after a long wait following its last match.
 - **Times:** a start time and a planned match length per phase. Show times as approximate.
 - **Breaks:** can be scheduled with a name and duration (e.g. after the group phase). Later matches move accordingly. A break with a `court` (the conversion) is only shown and needs a free slot on that court.
 - **Early start (default):** when a match ends early, the next one on that court may start right away. The times do not follow on their own: being early is entered like a delay, as a negative number.
-- **Delays:** a small data file with minutes per court, positive for late and negative for early, set in the input script or by hand. It applies to all unplayed matches on that court.
+- **Delays:** a small data file with minutes per court, positive for late and negative for early, set in the input script or by hand. It applies to all unplayed matches on that court, but the spare time of a conversion is taken off for the matches after it. After the last match before the conversion, the input script stores what is left. The pages show on every match to come how much later or earlier it starts, but not on the one being played.
 
 ```json
 { "court1": 0, "court2": 15, "court3": 0, "court4": 5 }
@@ -137,13 +137,13 @@ All pages are built from the same data and show "last updated". Detailed layout 
 
 ### `monitor.html` (one on-site desktop monitor)
 
-- Three views: group phase, final round, final ranking, with men and women side by side. Without a choice, each side follows its own phase.
-- Buttons at the top select a view for both sides. It stays through reloads until the phase it shows becomes the current one or the button is clicked again.
-- Large (only in the current phase): current match on all four courts, with referee and approximate time.
-- Below it, every match of the current phase on that court with time, score and referee (current match highlighted). In the final round, knockout and lower matches are in the same list.
+- Three views: group phase, final round, final ranking. One column per court, court 2 with men and women in order of time and the conversions in between. Without a choice, the page shows the group phase until both competitions are through it, then the final round until both are finished.
+- Buttons at the top select a view. It stays through reloads until the phase it shows becomes the current one or the button is clicked again.
+- Large (only in the current phase): current match on every court, with referee and approximate time.
+- Below it, every match of the phase on that court with time, score and referee (current match highlighted). The colour shows the competition (men blue, women pink). In the final round, knockout and lower matches are in the same list.
 - Only four font sizes; the smallest is for the referees in the match list.
 - Smaller: standings of the groups; in the final round the knockout bracket and the lower group. The final ranking view shows the ranking, the bracket and the lower group.
-- A match is "Als Nächstes" instead of "Aktuell" before the first match of a phase should start.
+- A match is "Als Nächstes" instead of "Aktuell" before the first match of a phase should start, and "Nach dem Umbau" while its court is being converted.
 - No page header and no QR code (the code is printed); only a small "last updated" time.
 - Long team names can have an optional short name in `teams.json` (`{"name": ..., "short": ...}`), used where space is tight (match list, bracket, printed schedule).
 - Runs from the local file, full screen, 16:9, scales with window size (resolution unknown).
@@ -153,7 +153,7 @@ All pages are built from the same data and show "last updated". Detailed layout 
 
 - Same look as the monitor. Tabs for men and women, below them tabs for the phases: group phase, final round, final ranking.
 - The current phase is selected when the page opens and is followed until the visitor picks another one.
-- Each phase shows the current match per court (only in the current phase), its standings and all its matches in order of time, with court, score and referee.
+- Each phase shows the current match per court (only in the current phase), its standings and all its matches in order of their expected time, with court, score and referee.
 - The final round also shows the knockout bracket.
 - Team filter: when and where do I play or referee next? During the group phase also: what does each place lead to, and when?
 - Without a connection the page keeps the last state and says so.

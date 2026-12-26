@@ -107,6 +107,12 @@ class Input(Project):
         self.assertEqual(self.pushed("data/men/delays.json"), {"court1": 15, "court2": -10})
         self.assertEqual(self.pushed("data/women/delays.json"), {"court2": -10, "court3": 0, "court4": 0})
 
+    def test_conversion_shrinks_the_stored_delay(self):
+        play(self.root, "men", 21)  # one more match of the men on court 2, then the conversion
+        output = self.run_input("v", "2", "20", "2", "15:10", "15:10", "j", "q")
+        self.assertIn("Der Umbau holt Zeit auf: Feld 2 ist jetzt 10 Minuten hinter dem Plan", output)
+        self.assertEqual([self.pushed(f"data/{key}/delays.json")["court2"] for key in ("men", "women")], [10, 10])
+
     def test_format_change_keeps_played_matches(self):
         path = self.root / "results" / "men" / "group.json"
         path.write_text('{"M02": {"sets": [[20, 9]]}, "M04": {"forfeit": true, "winner": 1}}')

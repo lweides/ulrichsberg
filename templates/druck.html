@@ -14,6 +14,7 @@
   .plan, .slip { overflow-wrap: anywhere; hyphens: auto; }
   .plan code { hyphens: none; }
   .plan td, .plan th { border: 1px solid #64748b; padding: 1.2mm 2mm; vertical-align: top; }
+  .part-plan .plan td { padding-block: .5mm; }
   .slip { height: 137mm; border: 1px dashed #64748b; padding: 5mm; }
   .box { height: 11mm; border: 1.5px solid #0f172a; }
   @media print { .screen { display: none; } body { background: white; } }
@@ -40,7 +41,7 @@
   <ul class="list-disc pl-5">
     <li>Laptop am Strom, Ruhezustand und automatische Updates aus.</li>
     <li>Script starten: Es muss „Veröffentlicht“ melden. Danach die Seite am Handy prüfen.</li>
-    <li>Wer bringt die Zettel aus der Halle mit Feld 4? Wer baut Feld 2 um?</li>
+    <li>Wer baut Feld 2 um? Zweimal: in der Gruppenphase auf Damen, in der Finalrunde zurück auf Herren.</li>
     <li>Bei der Begrüßung: Reihung bei Gleichstand, Wartezeit bei Verspätung, Pfeifen bis zum letzten Einsatz, Spielzettel sofort abgeben, Zeiten sind ungefähr.</li>
   </ul>
   <h2 class="pt-4 text-lg font-bold">Nach jedem Spiel</h2>
@@ -85,9 +86,11 @@ function plan(title, group) {
   // Breaks of one court are shown in its column, breaks for everyone as a row.
   const breaks = page.competitions.flatMap((c) => c.breaks)
     .filter((b, i, list) => list.findIndex((x) => x.time === b.time && x.court === b.court) === i);
-  const times = [...new Set([...matches.map((m) => m.time), ...breaks.filter((b) => b.court && !group).map((b) => b.time)])].sort();
+  const last = matches[matches.length - 1].time;
+  const conversions = breaks.filter((b) => b.court && b.time > matches[0].time && b.time < last);
+  const times = [...new Set([...matches, ...conversions].map((x) => x.time))].sort();
   const cell = (time, court) => {
-    const pause = breaks.find((b) => b.court === court && b.time === time && !group);
+    const pause = conversions.find((b) => b.court === court && b.time === time);
     return matches.filter((m) => m.time === time && m.court === court).map((m) => `<div class="flex justify-between text-xs text-slate-600"><span>${m.c.name} · ${escapeHtml(m.title)}</span><span>${m.id}</span></div>
       <div class="font-bold">${shortName(m.team1)} – ${shortName(m.team2)}</div><div class="text-xs">Schiedsgericht: ${shortName(m.referee)}</div>`).join("")
       || (pause ? `${escapeHtml(pause.name)} (${pause.minutes}&nbsp;Min.)` : "");

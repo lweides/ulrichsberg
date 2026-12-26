@@ -14,8 +14,8 @@ import time
 from datetime import datetime
 
 from build import ROOT, build, use_utf8
-from tournament import (PHASES, DataError, check_set, is_decided, load_all, parse_result, read_json,
-                        results_path, sets_won, write_results, write_text)
+from tournament import (PHASES, DataError, check_set, conversion_minutes, court_schedule, is_decided, load_all,
+                        parse_result, read_json, results_path, sets_won, write_results, write_text)
 
 GIT_TIMEOUT = 20  # seconds; a slow network must not block result entry for long
 
@@ -168,7 +168,14 @@ def enter_result(competition, match):
         if answer in ("n", "nein"):
             raise Cancelled
 
+    left = delay_after_conversion(match)
     if save(competition, match, {"sets": sets, **competition.record(match["id"])}):
+        if left is not None:
+            try:
+                write_delay(load_all(ROOT), match["court"], left)
+                print(f"Der Umbau holt Zeit auf: Feld {match['court']} ist jetzt {describe_delay(left)}.")
+            except (DataError, OSError) as error:
+                print(f"  Verspätung nicht angepasst: {error}")
         publish(f"{match['id']}: {score}")
         now = datetime.now()
         try:
@@ -179,11 +186,25 @@ def enter_result(competition, match):
             print(hint)
 
 
+def delay_after_conversion(match):
+    """What is left of a delay after the conversion that follows this match, or None if nothing changes."""
+    try:
+        schedule = court_schedule(load_all(ROOT), match["court"])
+    except DataError:  # shown when the result is published
+        return None
+    position = next(i for i, (_, _, m) in enumerate(schedule) if m["id"] == match["id"])
+    if position + 1 == len(schedule):
+        return None
+    (_, before, _), (_, after, following) = schedule[position:position + 2]
+    changed = before is not after and following["delay"] != after.delays.get(match["court"], 0)
+    return following["delay"] if changed and not following["played"] else None
+
+
 def delay_hint(competitions, match, now):
     """Compare the clock (minutes since midnight) with the planned end of the match just played.
 
     Only a hint: the value is set with [v] or by hand. A break or free round makes up for a
-    delay, but does not count as being early. More than two hours means that somebody is
+    delay (less the time for a conversion), but does not count as being early. More than two hours means that somebody is
     trying things out.
     """
     court = match["court"]
@@ -192,8 +213,10 @@ def delay_hint(competitions, match, now):
         return None
     owner = next(c for c in competitions if match["id"] in c.by_id)
     ended = now - owner.slot_start[match["slot"]] - owner.rules[match["phase"]]["minutes"]
-    following = min(c.slot_start[c.court_matches[court][0]["slot"]] for c in using)
-    shift = ended if ended < 0 else max(0, now - following)
+    after = min(using, key=lambda c: c.slot_start[c.court_matches[court][0]["slot"]])
+    following = after.court_matches[court][0]
+    ready = now + (conversion_minutes(after, following) if after is not owner else 0)
+    shift = ended if ended < 0 else max(0, ready - after.slot_start[following["slot"]])
     if abs(shift) > 120 or all(abs(shift - c.delays.get(court, 0)) < 10 for c in using):
         return None
     shift = round(shift / 5) * 5
@@ -207,10 +230,18 @@ def describe_delay(minutes):
     return f"{abs(minutes)} Minuten {'hinter' if minutes > 0 else 'vor'} dem Plan"
 
 
+def write_delay(competitions, court, minutes):
+    for competition in competitions:
+        if court in competition.courts:
+            path = ROOT / "data" / competition.key / "delays.json"
+            delays = {**read_json(path, ROOT), f"court{court}": minutes}
+            write_text(path, json.dumps(delays) + "\n")
+
+
 def enter_delay(competitions):
     """Set how late (15) or early (-10) a court is, for all competitions that use it."""
     courts = sorted({court for c in competitions for court in c.courts})
-    print("\nVerspätung oder Vorsprung, gilt für alle offenen Spiele auf dem Feld:")
+    print("\nVerspätung oder Vorsprung, gilt für alle offenen Spiele auf dem Feld (ein Umbau holt Verspätung auf):")
     for court in courts:
         values = {c.delays.get(court, 0) for c in competitions if court in c.courts}
         print(f"  {court}) Feld {court}  {' / '.join(describe_delay(v) for v in sorted(values))}")
@@ -229,11 +260,7 @@ def enter_delay(competitions):
         print("  Bitte eine Zahl eingeben, z. B. 15 oder -10.")
     minutes = int(text)
     try:
-        for competition in competitions:
-            if int(number) in competition.courts:
-                path = ROOT / "data" / competition.key / "delays.json"
-                delays = {**read_json(path, ROOT), f"court{number}": minutes}
-                write_text(path, json.dumps(delays) + "\n")
+        write_delay(competitions, int(number), minutes)
     except (DataError, OSError) as error:
         print(f"  Speichern nicht möglich: {error}")
         return
@@ -293,7 +320,7 @@ def show_menu(competitions):
         competition, match = options[str(court)] = waiting[0]
         teams = f"{match['team1']['name']} gegen {match['team2']['name']}"
         hint = "" if match["team1"]["id"] and match["team2"]["id"] else "  (wartet auf Teams)"
-        delay = competition.delays.get(court)
+        delay = match["delay"]
         shift = f" ({describe_delay(delay)})" if delay else ""
         print(f"  {court}) Feld {court}  {match['id']}  {competition.name}, {match['title']}: "
               f"{teams}  ca. {match['time']}{shift}{hint}")

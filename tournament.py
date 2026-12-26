@@ -583,8 +583,9 @@ class Competition:
 
     def planned_start(self, mid):
         """Minutes since midnight, including the delay of the court."""
-        match = self.matches[mid]
-        return self.slot_start[match["slot"]] + self.delays.get(match["court"], 0)
+        match = self.by_id[mid]
+        delay = self.delays.get(match["court"], 0) if match["played"] else match["delay"]
+        return self.slot_start[match["slot"]] + delay
 
     def side(self, reference):
         key, rest = split_competition(reference)
@@ -597,14 +598,13 @@ class Competition:
     def _view(self, match):
         mid = match["id"]
         result = self.results.get(mid)
-        minutes = self.slot_start[match["slot"]]
-        if not result:
-            minutes += self.delays.get(match["court"], 0)
+        planned = self.slot_start[match["slot"]]
+        delay = 0 if result else self.delays.get(match["court"], 0)
 
         return {
             "id": mid, "phase": match["phase"], "round": match.get("round"),
             "title": self.title(match), "slot": match["slot"], "court": match["court"],
-            "time": clock(minutes),
+            "time": clock(planned + delay), "planned": planned, "delay": delay,
             "team1": self.side(match["team1"]), "team2": self.side(match["team2"]),
             "referee": self.side(match["referee"]),
             "played": bool(result),
@@ -763,6 +763,7 @@ def load_all(root):
             problems += link_referees(competition, other)
     if not problems:
         for court in sorted(set(competitions[0].courts) & set(competitions[1].courts)):
+            catch_up_in_conversions(competitions, court)
             check_shared_court(competitions, court)
     if problems:
         raise DataError(problems)
@@ -814,6 +815,46 @@ def link_referees(competition, other):
     return problems
 
 
+def court_schedule(competitions, court):
+    """All matches on a court as (planned start, competition, match), in the planned order."""
+    return sorted(((c.slot_start[m["slot"]], c, m) for c in competitions for m in c.view
+                   if m["court"] == court), key=lambda x: x[0])
+
+
+def conversion_minutes(competition, match):
+    """How long the court needs to be converted for this match of the competition."""
+    earlier = [m["slot"] for m in competition.view
+               if m["court"] == match["court"] and m["slot"] < match["slot"]]
+    return sum(b["minutes"] for b in competition.breaks if b.get("court") == match["court"]
+               and max(earlier, default=0) <= b["after_slot"] < match["slot"])
+
+
+def catch_up_in_conversions(competitions, court):
+    """The time a conversion does not need makes up for a delay of the matches after it.
+
+    This holds until the last match before the conversion is played. From then on the delay
+    of the court is what is left, which input.py stores.
+    """
+    def remaining(competition):
+        delay = competition.delays.get(court, 0)
+        return max(0, delay - spare) if delay > 0 else delay
+
+    schedule = court_schedule(competitions, court)
+    spare = 0
+    for (previous, first, before), (start, second, after) in zip(schedule, schedule[1:]):
+        if first is not second and not before["played"]:
+            end = previous + first.rules[before["phase"]]["minutes"]
+            pause = next((b for b in reversed(second.break_times)
+                          if b["court"] == court and b["after_slot"] < after["slot"]), None)
+            if pause:
+                pause["time"] = clock(end + remaining(second))
+            free = start - end
+            spare += max(0, free - conversion_minutes(second, after))
+        if not after["played"]:
+            after["delay"] = remaining(second)
+            after["time"] = clock(start + after["delay"])
+
+
 def check_shared_court(competitions, court):
     """Find out who plays first on a court used by both, and warn if the change is too short."""
     matches = sorted(((c.planned_start(m["id"]), c, m) for c in competitions for m in c.view
@@ -825,7 +866,7 @@ def check_shared_court(competitions, court):
     for (start, first, before), (following, second, after) in zip(matches, matches[1:]):
         if first is second or after["played"]:
             continue
-        needed = sum(b["minutes"] for b in second.breaks if b.get("court") == court)
+        needed = conversion_minutes(second, after)
         gap = following - start - first.rules[before["phase"]]["minutes"]
         if gap < needed or gap < 0:
             second.warnings.append(
