@@ -1,0 +1,16 @@
+{
+  "A": {
+    "A1": {"name": "Union Oberneukirchen", "short": "Oberneukirchen"},
+    "A2": "Neustift",
+    "A3": {"name": "BunnyG - wir hoppeln zum Sieg", "short": "BunnyG"},
+    "A4": {"name": "Probiern mas nu amoi", "short": "Probiern mas"},
+    "A5": "Zomgmischt"
+  },
+  "B": {
+    "B1": {"name": "TSV Waldkirchen", "short": "Waldkirchen"},
+    "B2": "Geh Leck",
+    "B3": "1. LVV",
+    "B4": {"name": "Celebration Girls", "short": "Celebration"},
+    "B5": "Freitagsrunde"
+  }
+}

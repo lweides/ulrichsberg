@@ -1,0 +1,15 @@
+{
+  "A": {
+    "A1": "Special Teams",
+    "A2": "UVOS",
+    "A3": "StreamPipes 2",
+    "A4": {"name": "SV Simsalabim", "short": "Simsalabim"}
+  },
+  "B": {
+    "B1": {"name": "Die Heinzimännchen", "short": "Heinzimännchen"},
+    "B2": "StreamPipes 1",
+    "B3": {"name": "Planlos geht der Plan los", "short": "Planlos"},
+    "B4": "VC Passau",
+    "B5": {"name": "Rohrbach im Herzen", "short": "Rohrbach\u00a0im\u00a0❤️"}
+  }
+}
