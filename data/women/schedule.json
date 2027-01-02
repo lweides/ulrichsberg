@@ -29,5 +29,5 @@
   {"id": "W28", "slot": 14, "court": 2, "phase": "knockout", "round": "P5", "team1": "loser W21", "team2": "loser W22", "referee": "winner W26"},
   {"id": "W29", "slot": 15, "court": 1, "phase": "knockout", "round": "P3", "team1": "loser W25", "team2": "loser W26", "referee": "winner W23"},
   {"id": "W30", "slot": 16, "court": 1, "phase": "knockout", "round": "P9", "team1": "loser W23", "team2": "loser W24", "referee": "winner W24"},
-  {"id": "W31", "slot": 18, "court": 1, "phase": "knockout", "round": "F", "team1": "winner W25", "team2": "winner W26", "referee": "loser W26"}
+  {"id": "W31", "slot": 17, "court": 3, "phase": "knockout", "round": "F", "team1": "winner W25", "team2": "winner W26", "referee": "loser W26"}
 ]
