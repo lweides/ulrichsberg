@@ -4,5 +4,6 @@
   "W23": {"sets": [[20, 4]], "teams": ["B4", "A4"], "best_of": 1, "points": 20},
   "W24": {"sets": [[18, 20]], "teams": ["A2", "B3"], "best_of": 1, "points": 20},
   "W25": {"sets": [[9, 15], [15, 17]], "teams": ["B1", "A3"], "best_of": 3, "points": 15},
-  "W26": {"sets": [[15, 5], [15, 7]], "teams": ["A1", "A5"], "best_of": 3, "points": 15}
+  "W26": {"sets": [[15, 5], [15, 7]], "teams": ["A1", "A5"], "best_of": 3, "points": 15},
+  "W27": {"sets": [[18, 20]], "teams": ["B4", "B3"], "best_of": 1, "points": 20}
 }
