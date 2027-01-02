@@ -1,3 +1,4 @@
 {
-  "W21": {"sets": [[20, 14]], "teams": ["A3", "B2"], "best_of": 1, "points": 20}
+  "W21": {"sets": [[20, 14]], "teams": ["A3", "B2"], "best_of": 1, "points": 20},
+  "W22": {"sets": [[17, 20]], "teams": ["B5", "A5"], "best_of": 1, "points": 20}
 }
