@@ -9,5 +9,6 @@
   "M08": {"sets": [[20, 16]], "teams": ["B2", "B5"], "best_of": 1, "points": 20},
   "M09": {"sets": [[18, 20]], "teams": ["A1", "A3"], "best_of": 1, "points": 20},
   "M10": {"sets": [[8, 20]], "teams": ["B3", "B4"], "best_of": 1, "points": 20},
+  "M11": {"sets": [[20, 11]], "teams": ["B1", "B5"], "best_of": 1, "points": 20},
   "M12": {"sets": [[17, 20]], "teams": ["A2", "A3"], "best_of": 1, "points": 20}
 }
