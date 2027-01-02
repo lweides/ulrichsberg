@@ -18,7 +18,7 @@
   {"id": "W17", "slot": 9, "court": 1, "phase": "group", "group": "A", "team1": "team A1", "team2": "team A3", "referee": "team A4"},
   {"id": "W18", "slot": 9, "court": 2, "phase": "group", "group": "B", "team1": "team B1", "team2": "team B3", "referee": "team B4"},
   {"id": "W19", "slot": 10, "court": 1, "phase": "group", "group": "A", "team1": "team A2", "team2": "team A5", "referee": "team A3"},
-  {"id": "W20", "slot": 10, "court": 2, "phase": "group", "group": "B", "team1": "team B2", "team2": "team B5", "referee": "team B3"},
+  {"id": "W20", "slot": 10, "court": 3, "phase": "group", "group": "B", "team1": "team B2", "team2": "team B5", "referee": "men team B3"},
   {"id": "W21", "slot": 11, "court": 1, "phase": "knockout", "round": "QF1", "team1": "rank A2", "team2": "rank B3", "referee": "rank B1"},
   {"id": "W22", "slot": 11, "court": 2, "phase": "knockout", "round": "QF2", "team1": "rank B2", "team2": "rank A3", "referee": "rank A1"},
   {"id": "W23", "slot": 12, "court": 1, "phase": "knockout", "round": "X1", "team1": "rank B4", "team2": "rank A5", "referee": "loser W21"},
