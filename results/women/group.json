@@ -10,5 +10,6 @@
   "W09": {"sets": [[7, 20]], "teams": ["A2", "A3"], "best_of": 1, "points": 20},
   "W10": {"sets": [[20, 15]], "teams": ["B2", "B3"], "best_of": 1, "points": 20},
   "W11": {"sets": [[20, 7]], "teams": ["A1", "A4"], "best_of": 1, "points": 20},
+  "W12": {"sets": [[20, 13]], "teams": ["B1", "B4"], "best_of": 1, "points": 20},
   "W13": {"sets": [[20, 15]], "teams": ["A3", "A5"], "best_of": 1, "points": 20}
 }
