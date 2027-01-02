@@ -4,6 +4,7 @@
   "M03": {"sets": [[20, 22]], "teams": ["A3", "A4"], "best_of": 1, "points": 20},
   "M04": {"sets": [[20, 12]], "teams": ["A1", "A2"], "best_of": 1, "points": 20},
   "M05": {"sets": [[20, 13]], "teams": ["B2", "B3"], "best_of": 1, "points": 20},
+  "M06": {"sets": [[20, 5]], "teams": ["B1", "B4"], "best_of": 1, "points": 20},
   "M07": {"sets": [[14, 20]], "teams": ["A2", "A4"], "best_of": 1, "points": 20},
   "M09": {"sets": [[18, 20]], "teams": ["A1", "A3"], "best_of": 1, "points": 20}
 }
